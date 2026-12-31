@@ -469,6 +469,15 @@ button:focus-visible, input:focus-visible { outline:2px solid var(--accent); out
   .place-banner { bottom:calc(92px + env(safe-area-inset-bottom,0px)); }
 }
 </style>
+<style>
+#help-modal .modal-box { max-height:85vh; max-height:85dvh; overflow-y:auto; }
+#help-modal p { margin-bottom:12px; }
+#groesse { display:none; }
+@media (max-width:768px) {
+  #groesse.an { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; position:fixed; left:8px; right:8px; bottom:calc(84px + env(safe-area-inset-bottom,0px)); z-index:900; padding:8px; background:var(--surface); border-radius:18px; box-shadow:0 6px 24px rgba(30,35,45,.2); }
+  #groesse button { min-height:48px; border:0; border-radius:12px !important; background:var(--surface2); color:var(--ink); font-size:14px; font-weight:600; touch-action:manipulation; }
+}
+</style>
 </head>  
 <body>  
   
@@ -646,20 +655,20 @@ button:focus-visible, input:focus-visible { outline:2px solid var(--accent); out
 <div class="modal-overlay" id="help-modal">  
   <div class="modal-box">  
     <div class="modal-title">ℹ️ Bedienungshinweise</div>  
-    <div class="modal-text" style="font-size:15px;line-height:1.7;">  
-      <b>Supermarkt-Planer – Kurzanleitung:</b><br><br>  
-      <b>📱 Einkaufsmodus:</b> Markt gebaut? Dann aktiviere den Modus und hake deine Einkaufsliste ab, ohne ausversehen den Markt zu verbaseln.<br>  
-      <b>🖱 Blöcke platzieren:</b> Wähle links einen Baustein (z.B. Regal, Obst, Kasse) und tippe auf die Karte.<br>  
-      <b>🖱 Blöcke verschieben:</b> Wähle das Pfeil-Werkzeug und ziehe Blöcke mit dem Finger.<br>  
-      <b>🗑 Blöcke löschen:</b> Wähle das Mülleimer-Werkzeug und tippe auf einen Block.<br>  
-      <b>📝 Beschriftung:</b> Doppeltippen auf einen Block oder Label öffnet das Textfeld.<br>  
-      <b>🛒 Einkaufsliste:</b> Produkte hinzufügen, dann auf das Produkt tippen und auf der Karte platzieren.<br>  
-      <b>📍 Produkt erledigen:</b> Tippe auf einen Pin auf der Karte oder in der Liste.<br>  
-      <b>📍 Produkt verschieben:</b> 1 Sekunde auf einen Pin gedrückt halten, dann verschieben.<br>  
-      <b>🔄 Speichern/Laden:</b> Über das Menü oben rechts.<br>  
-      <b>📱 Tipp:</b> Panels (Werkzeuge, Einkaufsliste) lassen sich unten ein- und ausblenden.<br>  
-      <br>  
-      <span style="color:var(--muted);font-size:13px;">Weitere Hinweise findest du auf der <a href="https://drbuntspecht.de" target="_blank" style="color:var(--accent2);text-decoration:underline;">Projektseite</a>.</span>  
+    <div class="modal-text" style="font-size:15px;line-height:1.7;">
+      <p><b>Zuerst baust du dir deinen Markt und speicherst ihn. Anschließend kannst du ihn im Einkaufsmodus für deine Einkaufsliste mit Produkten befüllen und beim Einkauf einfach abhaken.</b></p>
+      <p><b>1. Markt bauen</b><br>
+      Gib oben den Namen deines Supermarkts ein. Öffne die Bausteine, wähle zum Beispiel ein Regal und tippe auf die Karte. Zum Verschieben ziehst du den Baustein.</p>
+      <p><b>Größe ändern</b><br>
+      Tippe einen Baustein an. Am Handy erscheint unten eine Leiste für Breite, Höhe, Drehen und Löschen. Am Computer ziehst du am roten Punkt.</p>
+      <p><b>2. Speichern</b><br>
+      Tippe auf 💾 (am Handy im Menü ☰). Sobald der Markt einen Namen hat, werden Änderungen auch automatisch gespeichert.</p>
+      <p><b>3. Einkaufsliste füllen</b><br>
+      Wechsle in den Einkaufsmodus und öffne die Liste. Schreibe ein Produkt hinein, tippe es an und dann auf seinen Platz im Markt.</p>
+      <p><b>4. Einkaufen</b><br>
+      Tippe auf einen Pin oder auf das Produkt in der Liste, um es abzuhaken. Hältst du einen Pin kurz gedrückt, kannst du ihn verschieben.</p>
+      <p><b>Ansicht</b><br>
+      Mit zwei Fingern zoomst du. „Alles zeigen“ holt den ganzen Markt ins Bild.</p>
     </div>  
     <div class="modal-actions">  
       <button class="btn btn-primary" onclick="closeHelpModal()">OK</button>  
@@ -1755,6 +1764,38 @@ window.confirmClear = () => {
     modus.style.visibility = dock.style.visibility = aus ? 'hidden' : '';
   }).observe(el('editor-layout'), { attributes:true, attributeFilter:['style'] });
   el('sp-new-item').enterKeyHint = 'done';
+})();
+</script>
+<script>
+// Größen-Leiste für den ausgewählten Baustein (Handy)
+(() => {
+  const leiste = document.createElement('div');
+  leiste.id = 'groesse';
+  const aendern = aktion => {
+    const b = selectedBlock;
+    if (!b || shoppingMode) return;
+    if (aktion === 'loeschen') { blocks = blocks.filter(x => x !== b); selectedBlock = null; }
+    else if (aktion === 'drehen') [b.w, b.h] = [b.h, b.w];
+    else b[aktion[0]] = Math.max(30, Math.min(600, b[aktion[0]] + (aktion[1] === '+' ? 15 : -15)));
+    render(); autoSave();
+  };
+  for (const [aktion, text] of [['w-','Schmaler'], ['w+','Breiter'], ['h-','Flacher'], ['h+','Höher']]
+    .concat([['drehen','⟳ Drehen'], ['loeschen','🗑 Löschen']])) {
+    const k = document.createElement('button');
+    k.type = 'button'; k.textContent = text; k.onclick = () => aendern(aktion);
+    if (aktion === 'drehen' || aktion === 'loeschen') k.style.gridColumn = 'span 2';
+    leiste.append(k);
+  }
+  document.getElementById('editor-layout').append(leiste);
+  const zeichne = render;
+  render = () => { zeichne(); leiste.classList.toggle('an', !!selectedBlock && !shoppingMode); };
+  const modus = applyShoppingModeUI;
+  applyShoppingModeUI = () => { modus(); render(); };
+
+  // Hilfe auch am Computer erreichbar
+  const hilfe = document.createElement('button');
+  hilfe.className = 'btn btn-ghost'; hilfe.textContent = 'ℹ️ Hilfe'; hilfe.onclick = showHelpModal;
+  document.querySelector('.topbar-actions').prepend(hilfe);
 })();
 </script>
 </body>
