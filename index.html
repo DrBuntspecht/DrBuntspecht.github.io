@@ -94,6 +94,7 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
       <input id="password" type="password" autocomplete="current-password" required>
       <p id="error" role="alert"></p>
       <button id="submit" type="submit" disabled>Einloggen</button>
+      <p><button id="reset" type="button" style="background:none;border:0;padding:12px 0;color:inherit;text-decoration:underline;font-size:14px">Passwort vergessen?</button></p>
     </form>
 
     <div id="account" hidden>
@@ -186,7 +187,7 @@ document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click'
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const auth = getAuth(initializeApp({
   apiKey: "AIzaSyCTSYRwq9G9inKW-bEnLC90I19J4oTTkp8",
@@ -228,7 +229,20 @@ form.addEventListener('submit', async event => {
   $('submit').disabled = false;
 });
 
+$('reset').addEventListener('click', async () => {
+  const email = $('email').value.trim();
+  if (!email) { $('error').textContent = 'Bitte gib zuerst deine E-Mail-Adresse ein.'; return; }
+  try {
+    auth.languageCode = 'de';
+    await sendPasswordResetEmail(auth, email);
+    $('error').textContent = 'Falls ein Konto existiert, ist eine E-Mail unterwegs.';
+  } catch {
+    $('error').textContent = 'Die E-Mail konnte nicht gesendet werden.';
+  }
+});
+
 $('logout').addEventListener('click', () => signOut(auth));
 </script>
 </body>
 </html>
+
