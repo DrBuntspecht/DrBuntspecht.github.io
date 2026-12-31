@@ -135,8 +135,9 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
   </div>
   <p id="view-status" role="status"></p>
   <div class="grid" id="view-grid"></div>
-  <form id="contact" action="https://formsubmit.co/barwigchristof@gmail.com" method="post" target="_blank" hidden>
-    <input type="hidden" name="_subject" value="Neue Anfrage aus dem Verkaufsshop">
+  <form id="contact" action="https://api.web3forms.com/submit" method="post" hidden>
+    <input type="hidden" name="access_key" value="HIER_SCHLUESSEL_EINFUEGEN">
+    <input type="hidden" name="subject" value="Neue Anfrage aus dem Verkaufsshop">
     <h2>Interesse? Schreib mir.</h2>
     <label for="c-name">Name</label>
     <input id="c-name" name="name" autocomplete="name" maxlength="80" required>
@@ -144,10 +145,10 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
     <input id="c-mail" name="email" type="email" autocomplete="email" required>
     <label for="c-msg">Nachricht</label>
     <textarea id="c-msg" name="message" maxlength="2000" required></textarea>
-    <input class="honey" name="_honey" tabindex="-1" autocomplete="off">
-    <p style="font-size:13px;margin-bottom:12px">Deine Angaben werden über den Dienst FormSubmit per E-Mail übermittelt. <a href="datenschutz.html">Datenschutz</a></p>
+    <input class="honey" name="botcheck" type="checkbox" tabindex="-1" autocomplete="off">
+    <p style="font-size:13px;margin-bottom:12px">Deine Angaben werden über den Dienst Web3Forms per E-Mail übermittelt. <a href="datenschutz.html">Datenschutz</a></p>
     <button type="submit">Nachricht senden</button>
-    <p id="c-status" role="status" style="font-size:13px;margin-top:10px">Zum Abschluss öffnet sich eine Seite von FormSubmit.</p>
+    <p id="c-status" role="status" style="font-size:13px;margin-top:10px"></p>
   </form>
 </dialog>
 
@@ -239,6 +240,24 @@ function pawnButton(path) {
   return b;
 }
 
+// Nachricht versenden, ohne die Seite zu verlassen
+byId('contact').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.target, button = form.querySelector('button'), status = byId('c-status');
+  button.disabled = true;
+  status.textContent = 'Wird gesendet …';
+  try {
+    const res = await fetch(form.action, { method:'POST', headers:{ Accept:'application/json' }, body:new FormData(form) });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.body?.message || data.message);
+    form.reset();
+    status.textContent = 'Danke! Deine Nachricht ist unterwegs.';
+  } catch (e) {
+    status.textContent = `Das hat leider nicht geklappt: ${e.message || 'keine Antwort vom Versanddienst'}`;
+  }
+  button.disabled = false;
+});
+
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => openView(b.dataset.view)));
 </script>
 
@@ -314,6 +333,4 @@ $('logout').addEventListener('click', () => signOut(auth));
 </script>
 </body>
 </html>
-
-
 
