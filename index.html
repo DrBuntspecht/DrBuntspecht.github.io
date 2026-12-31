@@ -45,6 +45,7 @@ button:disabled { opacity:.5; cursor:wait; }
 button.quiet { background:transparent; color:var(--sumi); }
 button:focus-visible, .noren:focus-visible { outline:2px solid var(--ai); outline-offset:5px; }
 #error { min-height:24px; margin-bottom:8px; font-size:14px; color:#8c3b2e; }
+#error.ok { color:var(--ai); }
 #toggle { display:block; margin-top:12px; }
 main > section { text-align:center; }
 main > section input { text-align:center; }
@@ -67,15 +68,25 @@ main > section input { text-align:center; }
 footer { font-size:13px; color:var(--stone); text-align:center; }
 footer a { color:inherit; }
 
-/* Shop und Galerie */
+/* Shop, Galerie, Hintergrund und Blog */
 nav { display:flex; gap:16px; flex-wrap:wrap; justify-content:center; }
 nav button { border-color:var(--line); }
+nav button.locked { opacity:.65; border-style:dashed; }
 dialog {
+  position:relative;
   margin:auto; width:min(880px, calc(100% - 24px)); max-height:85vh; padding:28px;
   border:1px solid var(--line); border-radius:2px; background:var(--paper); color:var(--sumi);
 }
 dialog::backdrop { background:rgba(41,41,39,.55); }
-.head { display:flex; justify-content:space-between; align-items:start; gap:16px; margin-bottom:20px; }
+.head { display:block; margin-bottom:24px; padding-right:42px; }
+.head p { max-width:65ch; margin-top:8px; }
+.close-btn {
+  position:absolute; top:20px; right:20px;
+  width:34px; height:34px; padding:0;
+  font-size:22px; line-height:1;
+  border-color:transparent; background:transparent; color:var(--stone);
+}
+.close-btn:hover { color:var(--sumi); background:var(--washi); }
 .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:28px; }
 figure img { width:100%; aspect-ratio:4/5; object-fit:cover; display:block; background:var(--washi); }
 figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
@@ -134,6 +145,7 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
     <button type="button" class="quiet" data-view="shop">Verkaufsshop</button>
     <button type="button" class="quiet" data-view="galerie">Galerie</button>
     <button type="button" class="quiet" data-view="hintergrund">Hintergrund</button>
+    <button type="button" class="quiet locked" id="blog-btn" data-view="blog" title="Nur für angemeldete Mitglieder">🔒 Blog</button>
   </nav>
 
   <a class="noren" href="supermarkt.html" aria-label="Zum Marktplaner">
@@ -145,8 +157,11 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
 
 <dialog id="viewer" aria-labelledby="view-title">
   <div class="head">
-    <div><h2 id="view-title"></h2><p id="view-text" style="white-space:pre-line"></p></div>
-    <form method="dialog"><button class="quiet">Schließen</button></form>
+    <h2 id="view-title"></h2>
+    <p id="view-text" style="white-space:pre-line"></p>
+    <form method="dialog">
+      <button class="close-btn" aria-label="Schließen" title="Schließen">×</button>
+    </form>
   </div>
   <p id="view-status" role="status"></p>
   <div class="grid" id="view-grid"></div>
@@ -174,7 +189,8 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
 const views = {
   shop: { title:'Verkaufsshop', folder:'bilder', text:'Hier findest du die zum Verkauf stehenden Schachbretter. Bei Interesse gerne das unten stehende Formular für deine Anfrage nutzen.', note:'Neue Aufträge sind ggf. ebenfalls möglich. Wenn du eine Holzscheibe mit Potenzial besitzt und sie gerne in ein handgefertigtes Schachbrett umwandeln lassen möchtest, nutze einfach das Kontaktformular. Vielen Dank!', caption:'Einzelstück, mit Liebe ausgesucht.' },
   galerie: { title:'Galerie', folder:'bilder/galerie', text:'Eindrücke und Lieblingsmomente.', caption:'Ein Augenblick, festgehalten.' },
-  hintergrund: { title:'Hintergrund', folder:'bilder/hintergrund', text:'Ein Blick hinter die Kulissen.', caption:'Ein Stück Geschichte.' }
+  hintergrund: { title:'Hintergrund', folder:'bilder/hintergrund', text:'Ein Blick hinter die Kulissen.', caption:'Ein Stück Geschichte.' },
+  blog: { title:'Blog', folder:'bilder/blog', text:'Exklusive Einblicke für angemeldete Mitglieder.', caption:'Aus dem Blog.', membersOnly:true }
 };
 
 // Repository aus der Adresse ableiten (GitHub Pages)
@@ -184,31 +200,49 @@ const firstPart = location.pathname.split('/')[1];
 const repo = firstPart && !firstPart.includes('.') ? firstPart : `${owner}.github.io`;
 
 const byId = id => document.getElementById(id);
+const viewCache = {};
 let current;
+
+byId('viewer').addEventListener('click', e => {
+  if (e.target === byId('viewer')) byId('viewer').close();
+});
 
 async function openView(key) {
   const view = views[key];
+  if (view.membersOnly && !window.likes?.user()) {
+    const err = byId('error');
+    err.classList.remove('ok');
+    err.textContent = 'Für den Blog bitte zuerst anmelden.';
+    byId('email').focus();
+    return;
+  }
+
   current = key;
   byId('view-title').textContent = view.title;
   byId('view-text').textContent = view.text;
   byId('view-note').textContent = view.note || '';
-  byId('view-status').textContent = 'Bilder werden geladen …';
   byId('view-grid').replaceChildren();
   byId('contact').hidden = key !== 'shop';
   byId('viewer').showModal();
 
   try {
-    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${view.folder}`);
-    if (!res.ok && res.status !== 404) throw new Error(res.status);
-    const list = res.ok ? await res.json() : [];
-    // Eigene Bildtexte aus texte.json im selben Ordner (optional)
-    let texte = {};
-    try {
-      const t = await fetch(`${view.folder}/texte.json`, { cache:'no-cache' });
-      if (t.ok) texte = await t.json();
-    } catch { console.warn(`${view.folder}/texte.json enthält einen Fehler.`); }
+    let data = viewCache[key];
+    if (!data) {
+      byId('view-status').textContent = 'Bilder werden geladen …';
+      const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${view.folder}`);
+      if (!res.ok && res.status !== 404) throw new Error(res.status);
+      const list = res.ok ? await res.json() : [];
+      // Eigene Bildtexte aus texte.json im selben Ordner (optional)
+      let texte = {};
+      try {
+        const t = await fetch(`${view.folder}/texte.json`, { cache:'no-cache' });
+        if (t.ok) texte = await t.json();
+      } catch { console.warn(`${view.folder}/texte.json enthält einen Fehler.`); }
+      data = { list, texte };
+      viewCache[key] = data;
+    }
     if (current !== key) return;
-    const images = list.filter(f => f.type === 'file' && /\.(jpe?g|png|webp|gif|avif)$/i.test(f.name));
+    const images = data.list.filter(f => f.type === 'file' && /\.(jpe?g|png|webp|gif|avif)$/i.test(f.name));
     byId('view-status').textContent = images.length ? '' : 'Hier sind noch keine Bilder zu sehen.';
     byId('view-grid').replaceChildren(...images.map((file, i) => {
       const figure = document.createElement('figure');
@@ -217,7 +251,7 @@ async function openView(key) {
       img.alt = `${view.title}, Bild ${i + 1}`;
       img.loading = 'lazy';
       const caption = document.createElement('figcaption');
-      caption.textContent = texte?.[file.name] || view.caption;
+      caption.textContent = data.texte?.[file.name] || view.caption;
       figure.append(img, caption, pawnButton(`${view.folder}/${file.name}`));
       return figure;
     }));
@@ -316,6 +350,7 @@ function setModus(an) {
   $('toggle').textContent = an ? 'Zurück zur Anmeldung' : 'Neu hier? Konto erstellen';
   $('password').autocomplete = an ? 'new-password' : 'current-password';
   $('reset').hidden = an;
+  $('error').classList.remove('ok');
   $('error').textContent = '';
 }
 
@@ -327,14 +362,20 @@ onAuthStateChanged(auth, user => {
     form.reset();
     $('greeting').textContent = `Hi, ${user.displayName || user.email.split('@')[0]}`;
   }
+  const blogBtn = $('blog-btn');
+  if (blogBtn) {
+    blogBtn.classList.toggle('locked', !user);
+    blogBtn.textContent = user ? 'Blog' : '🔒 Blog';
+    blogBtn.title = user ? 'Zum Blog' : 'Nur für angemeldete Mitglieder';
+  }
 });
 
 $('toggle').addEventListener('click', () => setModus(!neu));
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  // Werte vorher merken, weil das Formular nach der Anmeldung geleert wird
   const email = $('email').value.trim(), passwort = $('password').value, name = $('username').value.trim();
+  $('error').classList.remove('ok');
   $('error').textContent = '';
   if (neu && (!name || passwort.length < 8 || passwort !== $('password2').value)) {
     $('error').textContent = !name ? 'Bitte gib einen Namen ein.'
@@ -372,10 +413,12 @@ form.addEventListener('submit', async event => {
 
 $('reset').addEventListener('click', async () => {
   const email = $('email').value.trim();
+  $('error').classList.remove('ok');
   if (!email) { $('error').textContent = 'Bitte gib zuerst deine E-Mail-Adresse ein.'; return; }
   try {
     auth.languageCode = 'de';
     await sendPasswordResetEmail(auth, email);
+    $('error').classList.add('ok');
     $('error').textContent = 'Falls ein Konto existiert, ist eine E-Mail unterwegs.';
   } catch {
     $('error').textContent = 'Die E-Mail konnte nicht gesendet werden.';
@@ -386,5 +429,4 @@ $('logout').addEventListener('click', () => signOut(auth));
 </script>
 </body>
 </html>
-
 
