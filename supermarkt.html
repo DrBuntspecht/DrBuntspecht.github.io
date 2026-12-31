@@ -688,8 +688,13 @@ const auth = getAuth(app);
 const db = getFirestore(app);  
 let currentUser = null;  
   
+let sitzung, geladen = false;
 onAuthStateChanged(auth, async user => {  
   currentUser = user;  
+  // Nutzerwechsel: neu laden, damit keine fremden Daten im Speicher bleiben
+  const uid = user ? user.uid : null;
+  if (sitzung !== undefined && sitzung !== uid) { geladen = false; location.reload(); return; }
+  sitzung = uid;
   if (user) {  
     document.getElementById('editor-layout').style.display = 'flex';  
     document.getElementById('login-gate').style.display = 'none';  
@@ -698,7 +703,10 @@ onAuthStateChanged(auth, async user => {
     document.getElementById('palette').classList.add('collapsed');  
     document.getElementById('shopping-panel').classList.add('collapsed');  
     initCanvas();  
-    const snap = await getDoc(doc(db, 'supermarkets', user.uid));  
+    let snap;
+    try { snap = await getDoc(doc(db, 'supermarkets', user.uid)); }
+    catch { showToast('Karte konnte nicht geladen werden. Bitte Seite neu laden.'); return; }
+    geladen = true;  
     if (snap.exists()) {  
       window._pendingLoad = snap.data();  
       await window.loadMap(); // <-- Karte direkt laden!  
@@ -710,7 +718,7 @@ onAuthStateChanged(auth, async user => {
   }  
 });  
   
-window._saveToFirebase = async (data) => { if (!currentUser) return; await setDoc(doc(db,'supermarkets',currentUser.uid), data); };  
+window._saveToFirebase = async (data) => { if (!currentUser || !geladen) throw new Error('Nicht gespeichert: Karte noch nicht geladen'); await setDoc(doc(db,'supermarkets',currentUser.uid), data); };  
 window._loadFromFirebase = async () => { if (!currentUser) return null; const s=await getDoc(doc(db,'supermarkets',currentUser.uid)); return s.exists()?s.data():null; };  
 </script>  
   
