@@ -254,8 +254,8 @@ byId('contact').addEventListener('submit', async event => {
     if (!res.ok || String(data.success) !== 'true') throw new Error(data.message);
     form.reset();
     status.textContent = 'Danke! Deine Nachricht ist unterwegs.';
-  } catch {
-    status.textContent = 'Das hat leider nicht geklappt. Bitte versuche es später noch einmal.';
+  } catch (e) {
+    status.textContent = `Das hat leider nicht geklappt: ${e.message || 'keine Antwort vom Versanddienst'}`;
   }
   button.disabled = false;
 });
