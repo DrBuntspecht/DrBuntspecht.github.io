@@ -2,7 +2,7 @@
 <html lang="de">  
 <head>  
 <meta charset="UTF-8">  
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">  
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no, maximum-scale=1.0">  
 <title>Supermarkt-Planer – Dr. Buntspecht</title>  
 <style>  
 :root {  
@@ -421,6 +421,53 @@ button:focus-visible, input:focus-visible { outline:2px solid var(--accent); out
   .toggle-btn.toggle-left, .toggle-btn.toggle-right { bottom:calc(16px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; animation:none !important; } }
+</style>
+<style id="neues-design">
+:root { --bg:#f1efea; --surface:#fffefb; --surface2:#eceae4; --border:#e3dfd6; --shadow:rgba(30,35,45,.10); }
+.topbar { height:58px; border:0; box-shadow:0 1px 12px var(--shadow); z-index:40; }
+.topbar-name, .sp-input { background:var(--surface2) !important; border:2px solid transparent !important; border-radius:14px !important; max-width:260px; }
+.sp-input { max-width:none; }
+.btn { border-radius:12px !important; padding:9px 13px; font-size:13px; }
+.palette, .shopping-panel { box-shadow:0 0 32px var(--shadow); }
+.palette { width:210px; gap:8px; }
+.palette-item, .sp-item { border-radius:16px !important; background:var(--surface); border:1.5px solid var(--border); }
+.palette-item.selected-tool, .palette-item.placing-mode, .sp-item.placing { border-color:var(--accent); background:#e6ebf1; }
+.sp-add-btn, .toggle-btn, .mobile-menu-item { border-radius:14px !important; }
+.modal-box, .mobile-dropdown, .ctx-menu, .text-popup { border-radius:20px !important; }
+.place-banner, .toast { border-radius:99px; box-shadow:0 8px 24px var(--shadow); }
+.place-banner { cursor:pointer; }
+#fit { position:fixed; top:70px; right:12px; z-index:15; background:var(--surface); box-shadow:0 4px 16px var(--shadow); }
+#dock, #dock-mode { display:none; }
+@media (max-width:768px) {
+  .topbar-logo > span:last-child { display:none; }
+  .topbar-name { max-width:none; }
+  .mobile-menu-btn { min-width:44px; height:44px; }
+  .mobile-menu-item { min-height:48px; font-size:15px; }
+  #dock { display:block; position:fixed; left:0; right:0; bottom:0; height:calc(76px + env(safe-area-inset-bottom,0px)); background:var(--surface); box-shadow:0 -2px 16px var(--shadow); z-index:1050; }
+  .toggle-btn.toggle-left, .toggle-btn.toggle-right, #dock-mode {
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; position:fixed !important; transform:none; z-index:1100;
+    top:auto !important; bottom:calc(10px + env(safe-area-inset-bottom,0px)) !important; width:30vw; min-width:0; height:56px;
+    border:0; box-shadow:none; font:20px/1 system-ui; background:var(--surface2); color:var(--ink); border-radius:16px !important; }
+  .toggle-btn.toggle-left { left:2.5vw !important; }
+  .toggle-btn.toggle-right { right:2.5vw !important; }
+  #dock-mode { left:35vw; background:var(--accent); color:#fff; }
+  .toggle-btn::after, #dock-mode::after { font-size:12px; font-weight:600; }
+  .toggle-left::after { content:"Bausteine"; }
+  .toggle-right::after { content:"Liste"; }
+  #dock-mode::after { content:"Einkaufen"; }
+  .toggle-btn:active, #dock-mode:active { transform:scale(.95) !important; }
+  body.shopping-mode #dock-mode { background:#56704f; }
+  body.shopping-mode #dock-mode::after { content:"Bearbeiten"; }
+  body.shopping-mode .toggle-left { visibility:hidden; }
+  .palette, .shopping-panel { bottom:calc(76px + env(safe-area-inset-bottom,0px)) !important; height:58dvh !important; padding-bottom:8px; border:0; border-radius:24px 24px 0 0; }
+  .palette.collapsed, .shopping-panel.collapsed { visibility:hidden; }
+  .palette { display:grid !important; grid-template-columns:repeat(3,1fr); align-content:start; padding:14px; }
+  .palette-title, .palette-divider { grid-column:1/-1; }
+  .palette-item { flex-direction:column; justify-content:center; text-align:center; min-height:84px; padding:8px 4px; gap:6px; }
+  .palette-item .pi-label { font-size:12px; line-height:1.25; }
+  .palette-item .pi-sub { display:none; }
+  .place-banner { bottom:calc(92px + env(safe-area-inset-bottom,0px)); }
+}
 </style>
 </head>  
 <body>  
@@ -1571,7 +1618,57 @@ document.getElementById('help-modal').addEventListener('mousedown', function(e) 
 });  
 </script>  
 <script>
-// Verbesserungen für supermarkt.html (direkt vor </body> einbinden)
+// Verbesserungen für supermarkt.html (direkt vor <script>
+(() => {
+  const el = id => document.getElementById(id);
+  const mobil = () => window.innerWidth <= 768;
+  const neu = (id, text, klick) => {
+    const b = document.createElement('button');
+    b.id = id; b.className = 'btn'; b.textContent = text; b.onclick = klick;
+    document.body.append(b); return b;
+  };
+  const dock = document.createElement('div'); dock.id = 'dock'; document.body.append(dock);
+  const modus = neu('dock-mode', '🛒', () => { if (mobil()) zu('palette', 'toggle-left', '☰'); toggleShoppingMode(); });
+
+  const zu = (panel, knopf, symbol) => { el(panel).classList.add('collapsed'); el(knopf).textContent = symbol; };
+  const links = toggleLeftPanel, rechts = toggleRightPanel;
+  toggleLeftPanel = () => { if (mobil()) zu('shopping-panel', 'toggle-right', '🛒'); links(); };
+  toggleRightPanel = () => { if (mobil()) zu('palette', 'toggle-left', '☰'); rechts(); };
+
+  // Ganzen Markt auf den Bildschirm holen
+  const zeigeAlles = () => {
+    const punkte = [...blocks.map(b => [b.x, b.y, b.x + b.w, b.y + b.h]),
+      ...shoppingItems.filter(i => i.x !== undefined).map(i => [i.x - 50, i.y - 50, i.x + 50, i.y + 6])];
+    const wrap = el('canvas-wrap');
+    if (!punkte.length || !wrap.clientWidth) return;
+    const x = Math.min(...punkte.map(p => p[0])), y = Math.min(...punkte.map(p => p[1]));
+    const w = Math.max(...punkte.map(p => p[2])) - x, h = Math.max(...punkte.map(p => p[3])) - y;
+    canvasScale = Math.max(.35, Math.min(1.5, (wrap.clientWidth - 32) / w, (wrap.clientHeight - 150) / h));
+    canvasOffsetX = 16 - x * canvasScale;
+    canvasOffsetY = 64 - y * canvasScale;
+    wrap.scrollTo(0, 0);
+    render();
+  };
+  const fit = neu('fit', '⤢ Alles zeigen', zeigeAlles);
+  el('editor-layout').append(fit);
+  const laden = window.loadMap;
+  window.loadMap = async () => { await laden(); if (mobil()) zeigeAlles(); };
+
+  // Platzieren ohne Tastatur abbrechen
+  const banner = showPlaceBanner;
+  showPlaceBanner = text => banner(text.replace(' · Esc = Abbrechen', '') + '  ✕');
+  el('place-banner').onclick = () => document.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape' }));
+
+  // Dock nur für angemeldete Nutzer
+  new MutationObserver(() => {
+    const aus = el('editor-layout').style.display === 'none';
+    dock.hidden = modus.hidden = aus;
+    modus.style.visibility = dock.style.visibility = aus ? 'hidden' : '';
+  }).observe(el('editor-layout'), { attributes:true, attributeFilter:['style'] });
+  el('sp-new-item').enterKeyHint = 'done';
+})();
+</script>
+</body> einbinden)
 
 // Gedeckte Farben, auch für bereits gespeicherte Blöcke
 const farben = { regal:'#c3ccb5', regal_v:'#c3ccb5', regal_k:'#c3ccb5', regal_kv:'#c3ccb5',
@@ -1652,9 +1749,110 @@ window.confirmClear = () => {
   document.getElementById('modal').classList.add('show');
 };
 </script>
+<script>
+(() => {
+  const el = id => document.getElementById(id);
+  const mobil = () => window.innerWidth <= 768;
+  const neu = (id, text, klick) => {
+    const b = document.createElement('button');
+    b.id = id; b.className = 'btn'; b.textContent = text; b.onclick = klick;
+    document.body.append(b); return b;
+  };
+  const dock = document.createElement('div'); dock.id = 'dock'; document.body.append(dock);
+  const modus = neu('dock-mode', '🛒', () => { if (mobil()) zu('palette', 'toggle-left', '☰'); toggleShoppingMode(); });
+
+  const zu = (panel, knopf, symbol) => { el(panel).classList.add('collapsed'); el(knopf).textContent = symbol; };
+  const links = toggleLeftPanel, rechts = toggleRightPanel;
+  toggleLeftPanel = () => { if (mobil()) zu('shopping-panel', 'toggle-right', '🛒'); links(); };
+  toggleRightPanel = () => { if (mobil()) zu('palette', 'toggle-left', '☰'); rechts(); };
+
+  // Ganzen Markt auf den Bildschirm holen
+  const zeigeAlles = () => {
+    const punkte = [...blocks.map(b => [b.x, b.y, b.x + b.w, b.y + b.h]),
+      ...shoppingItems.filter(i => i.x !== undefined).map(i => [i.x - 50, i.y - 50, i.x + 50, i.y + 6])];
+    const wrap = el('canvas-wrap');
+    if (!punkte.length || !wrap.clientWidth) return;
+    const x = Math.min(...punkte.map(p => p[0])), y = Math.min(...punkte.map(p => p[1]));
+    const w = Math.max(...punkte.map(p => p[2])) - x, h = Math.max(...punkte.map(p => p[3])) - y;
+    canvasScale = Math.max(.35, Math.min(1.5, (wrap.clientWidth - 32) / w, (wrap.clientHeight - 150) / h));
+    canvasOffsetX = 16 - x * canvasScale;
+    canvasOffsetY = 64 - y * canvasScale;
+    wrap.scrollTo(0, 0);
+    render();
+  };
+  const fit = neu('fit', '⤢ Alles zeigen', zeigeAlles);
+  el('editor-layout').append(fit);
+  const laden = window.loadMap;
+  window.loadMap = async () => { await laden(); if (mobil()) zeigeAlles(); };
+
+  // Platzieren ohne Tastatur abbrechen
+  const banner = showPlaceBanner;
+  showPlaceBanner = text => banner(text.replace(' · Esc = Abbrechen', '') + '  ✕');
+  el('place-banner').onclick = () => document.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape' }));
+
+  // Dock nur für angemeldete Nutzer
+  new MutationObserver(() => {
+    const aus = el('editor-layout').style.display === 'none';
+    dock.hidden = modus.hidden = aus;
+    modus.style.visibility = dock.style.visibility = aus ? 'hidden' : '';
+  }).observe(el('editor-layout'), { attributes:true, attributeFilter:['style'] });
+  el('sp-new-item').enterKeyHint = 'done';
+})();
+</script>
 </body>  
 </html>  
 
 </script>  
+<script>
+(() => {
+  const el = id => document.getElementById(id);
+  const mobil = () => window.innerWidth <= 768;
+  const neu = (id, text, klick) => {
+    const b = document.createElement('button');
+    b.id = id; b.className = 'btn'; b.textContent = text; b.onclick = klick;
+    document.body.append(b); return b;
+  };
+  const dock = document.createElement('div'); dock.id = 'dock'; document.body.append(dock);
+  const modus = neu('dock-mode', '🛒', () => { if (mobil()) zu('palette', 'toggle-left', '☰'); toggleShoppingMode(); });
+
+  const zu = (panel, knopf, symbol) => { el(panel).classList.add('collapsed'); el(knopf).textContent = symbol; };
+  const links = toggleLeftPanel, rechts = toggleRightPanel;
+  toggleLeftPanel = () => { if (mobil()) zu('shopping-panel', 'toggle-right', '🛒'); links(); };
+  toggleRightPanel = () => { if (mobil()) zu('palette', 'toggle-left', '☰'); rechts(); };
+
+  // Ganzen Markt auf den Bildschirm holen
+  const zeigeAlles = () => {
+    const punkte = [...blocks.map(b => [b.x, b.y, b.x + b.w, b.y + b.h]),
+      ...shoppingItems.filter(i => i.x !== undefined).map(i => [i.x - 50, i.y - 50, i.x + 50, i.y + 6])];
+    const wrap = el('canvas-wrap');
+    if (!punkte.length || !wrap.clientWidth) return;
+    const x = Math.min(...punkte.map(p => p[0])), y = Math.min(...punkte.map(p => p[1]));
+    const w = Math.max(...punkte.map(p => p[2])) - x, h = Math.max(...punkte.map(p => p[3])) - y;
+    canvasScale = Math.max(.35, Math.min(1.5, (wrap.clientWidth - 32) / w, (wrap.clientHeight - 150) / h));
+    canvasOffsetX = 16 - x * canvasScale;
+    canvasOffsetY = 64 - y * canvasScale;
+    wrap.scrollTo(0, 0);
+    render();
+  };
+  const fit = neu('fit', '⤢ Alles zeigen', zeigeAlles);
+  el('editor-layout').append(fit);
+  const laden = window.loadMap;
+  window.loadMap = async () => { await laden(); if (mobil()) zeigeAlles(); };
+
+  // Platzieren ohne Tastatur abbrechen
+  const banner = showPlaceBanner;
+  showPlaceBanner = text => banner(text.replace(' · Esc = Abbrechen', '') + '  ✕');
+  el('place-banner').onclick = () => document.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape' }));
+
+  // Dock nur für angemeldete Nutzer
+  new MutationObserver(() => {
+    const aus = el('editor-layout').style.display === 'none';
+    dock.hidden = modus.hidden = aus;
+    modus.style.visibility = dock.style.visibility = aus ? 'hidden' : '';
+  }).observe(el('editor-layout'), { attributes:true, attributeFilter:['style'] });
+  el('sp-new-item').enterKeyHint = 'done';
+})();
+</script>
 </body>  
 </html>  
+
