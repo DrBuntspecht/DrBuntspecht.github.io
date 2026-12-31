@@ -216,7 +216,10 @@ async function openView(key) {
     byId('email').focus();
     return;
   }
-
+  if (key === 'blog') {
+    location.href = 'blog.html';
+    return;
+  }
   current = key;
   byId('view-title').textContent = view.title;
   byId('view-text').textContent = view.text;
