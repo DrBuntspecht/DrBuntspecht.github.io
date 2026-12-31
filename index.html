@@ -23,10 +23,9 @@ h1 { font-size:clamp(32px,7vw,44px); letter-spacing:.04em; text-align:center; }
 header p { color:var(--stone); text-align:center; }
 
 main {
-  width:100%; max-width:760px;
-  display:grid; grid-template-columns:1fr 1fr; gap:72px; align-items:start;
+  width:100%; max-width:340px;
+  display:flex; flex-direction:column; gap:56px;
 }
-@media (max-width:640px) { main { grid-template-columns:1fr; gap:56px; max-width:340px; } }
 
 /* Login und Registrierung */
 h2 { font-size:22px; margin-bottom:20px; }
@@ -127,18 +126,18 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
     </div>
   </section>
 
+  <nav aria-label="Weitere Bereiche">
+    <button type="button" class="quiet" data-view="shop">Verkaufsshop</button>
+    <button type="button" class="quiet" data-view="galerie">Galerie</button>
+    <button type="button" class="quiet" data-view="hintergrund">Hintergrund</button>
+  </nav>
+
   <a class="noren" href="supermarkt.html" aria-label="Zum Marktplaner">
     <div class="rod"></div>
     <div class="cloth" aria-hidden="true"><span>市</span><span>場</span><span>へ</span></div>
     <span class="caption">Tritt ein zum Marktplaner</span>
   </a>
 </main>
-
-<nav aria-label="Weitere Bereiche">
-  <button type="button" class="quiet" data-view="shop">Verkaufsshop</button>
-  <button type="button" class="quiet" data-view="galerie">Galerie</button>
-  <button type="button" class="quiet" data-view="hintergrund">Hintergrund</button>
-</nav>
 
 <dialog id="viewer" aria-labelledby="view-title">
   <div class="head">
@@ -382,7 +381,3 @@ $('logout').addEventListener('click', () => signOut(auth));
 </body>
 </html>
 
-$('logout').addEventListener('click', () => signOut(auth));
-</script>
-</body>
-</html>
