@@ -153,8 +153,14 @@ async function openView(key) {
     const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${view.folder}`);
     if (!res.ok && res.status !== 404) throw new Error(res.status);
     const list = res.ok ? await res.json() : [];
+    // Eigene Bildtexte aus texte.json im selben Ordner (optional)
+    let texte = {};
+    try {
+      const t = await fetch(`${view.folder}/texte.json`, { cache:'no-cache' });
+      if (t.ok) texte = await t.json();
+    } catch { console.warn(`${view.folder}/texte.json enthält einen Fehler.`); }
     if (current !== key) return;
-    const images = list.filter(f => f.type === 'file' && /\.jpe?g$/i.test(f.name));
+    const images = list.filter(f => f.type === 'file' && /\.(jpe?g|png|webp|gif|avif)$/i.test(f.name));
     byId('view-status').textContent = images.length ? '' : 'Hier sind noch keine Bilder zu sehen.';
     byId('view-grid').replaceChildren(...images.map((file, i) => {
       const figure = document.createElement('figure');
@@ -163,7 +169,7 @@ async function openView(key) {
       img.alt = `${view.title}, Bild ${i + 1}`;
       img.loading = 'lazy';
       const caption = document.createElement('figcaption');
-      caption.textContent = view.caption;
+      caption.textContent = texte?.[file.name] || view.caption;
       figure.append(img, caption);
       return figure;
     }));
