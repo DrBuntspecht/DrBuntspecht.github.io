@@ -79,6 +79,7 @@ dialog::backdrop { background:rgba(41,41,39,.55); }
 .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:28px; }
 figure img { width:100%; aspect-ratio:4/5; object-fit:cover; display:block; background:var(--washi); }
 figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
+#view-note { margin-top:24px; font-size:13px; color:var(--stone); }
 
 /* Bauern-Bewertung und Nachrichtenformular */
 .pawn { display:inline-flex; align-items:center; gap:6px; margin-top:8px; padding:6px 12px; border-radius:99px; border:1px solid var(--line); background:transparent; color:var(--stone); font-size:14px; }
@@ -149,6 +150,7 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
   </div>
   <p id="view-status" role="status"></p>
   <div class="grid" id="view-grid"></div>
+  <p id="view-note"></p>
   <form id="contact" action="https://api.web3forms.com/submit" method="post" hidden>
     <input type="hidden" name="access_key" value="80866621-720d-4574-9ea5-938d5fb4f6c3">
     <input type="hidden" name="subject" value="Neue Anfrage aus dem Verkaufsshop">
@@ -170,7 +172,7 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
 
 <script>
 const views = {
-  shop: { title:'Verkaufsshop', folder:'bilder', text:'Hier findest du die zum Verkauf stehenden Schachbretter.Neue Aufträge sind ggf. ebenfalls möglich.', caption:'Einzelstück, mit Liebe ausgesucht.' },
+  shop: { title:'Verkaufsshop', folder:'bilder', text:'Hier findest du die zum Verkauf stehenden Schachbretter. Bei Interesse gerne das unten stehende Formular für deine Anfrage nutzen.', note:'Neue Aufträge sind ggf. ebenfalls möglich. Wenn du eine Holzscheibe mit Potenzial besitzt und sie gerne in ein handgefertigtes Schachbrett umwandeln lassen möchtest, nutze einfach das Kontaktformular. Vielen Dank!', caption:'Einzelstück, mit Liebe ausgesucht.' },
   galerie: { title:'Galerie', folder:'bilder/galerie', text:'Eindrücke und Lieblingsmomente.', caption:'Ein Augenblick, festgehalten.' },
   hintergrund: { title:'Hintergrund', folder:'bilder/hintergrund', text:'Ein Blick hinter die Kulissen.', caption:'Ein Stück Geschichte.' }
 };
@@ -189,6 +191,7 @@ async function openView(key) {
   current = key;
   byId('view-title').textContent = view.title;
   byId('view-text').textContent = view.text;
+  byId('view-note').textContent = view.note || '';
   byId('view-status').textContent = 'Bilder werden geladen …';
   byId('view-grid').replaceChildren();
   byId('contact').hidden = key !== 'shop';
@@ -383,4 +386,5 @@ $('logout').addEventListener('click', () => signOut(auth));
 </script>
 </body>
 </html>
+
 
