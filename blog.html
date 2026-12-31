@@ -54,6 +54,12 @@ button:focus-visible { outline:2px solid var(--ai); outline-offset:3px; }
 
 .status { font-size:14px; color:var(--stone); margin-top:8px; min-height:20px; }
 .status.err { color:var(--err); }
+.upload-hint {
+  margin-top:12px;
+  font-size:12px;
+  line-height:1.5;
+  color:var(--stone);
+}
 .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
 .row input[type="search"] { flex:1; margin-bottom:0; }
 
@@ -121,6 +127,7 @@ footer { text-align:center; font-size:13px; color:var(--stone); margin-top:24px;
         <label for="post-caption">Bildunterschrift</label>
         <textarea id="post-caption" maxlength="1000" placeholder="Was möchtest du mit deinen Freunden teilen?"></textarea>
         <button id="post-submit" type="submit">Teilen</button>
+        <p class="upload-hint">Formate: JPG, PNG, WebP, GIF, AVIF (im Browser verkleinert). Nur bestätigte Freunde (und du) sehen deine Beiträge. Die Qualität ist bewusst dürftig, damit die Seite kostenfrei bleiben kann – sind eben schwierige Zeiten.</p>
         <p id="post-status" class="status" role="status"></p>
       </form>
     </section>
@@ -310,14 +317,12 @@ $('search-form').addEventListener('submit', async e => {
 
   status.textContent = 'Suche läuft …';
   try {
-    const q = query(
-      collection(db, 'users'),
-      where('nameLower', '>=', term),
-      where('nameLower', '<=', term + '\uf8ff'),
-      limit(15)
-    );
-    const snap = await getDocs(q);
-    const hits = snap.docs.filter(d => d.id !== me.uid);
+    const snap = await getDocs(collection(db, 'users'));
+    const hits = snap.docs.filter(d => {
+      if (d.id === me.uid) return false;
+      const n = (d.data().nameLower || d.data().name || '').toLowerCase();
+      return n.includes(term);
+    });
     if (!hits.length) {
       status.textContent = 'Keine passenden Mitglieder gefunden.';
       return;
@@ -415,7 +420,6 @@ $('post-form').addEventListener('submit', async e => {
   status.textContent = 'Bild wird verkleinert und gespeichert …';
   try {
     let imageData = await compressImage(file, 900, 0.72);
-    // Falls noch zu groß für das 1-MiB-Firestore-Limit, zweite Stufe testen
     if (imageData.length > 720000) {
       imageData = await compressImage(file, 640, 0.6);
     }
