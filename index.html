@@ -22,8 +22,9 @@ h1, h2, .noren { font-family:"Hiragino Mincho ProN", "Yu Mincho", "Iowan Old Sty
 h1 { font-size:clamp(32px,7vw,44px); letter-spacing:.04em; text-align:center; }
 header p { color:var(--stone); text-align:center; }
 .user-handle {
-  margin-top:6px;
-  font-size:13px;
+  margin-top:8px;
+  font-size:12px;
+  line-height:1.4;
   color:var(--ai);
   letter-spacing:.02em;
 }
@@ -364,21 +365,35 @@ function setModus(an) {
   $('error').textContent = '';
 }
 
+function showHeaderUser(name) {
+  const el = $('header-user');
+  if (!el) return;
+  el.textContent = `Benutzername: ${name}`;
+  el.hidden = false;
+  el.removeAttribute('hidden');
+}
+
+function hideHeaderUser() {
+  const el = $('header-user');
+  if (!el) return;
+  el.textContent = '';
+  el.hidden = true;
+}
+
 async function syncUserProfile(user, explicitName) {
-  const handle = (explicitName || user.displayName || user.email.split('@')[0]).trim();
+  const handle = (explicitName || user.displayName || (user.email ? user.email.split('@')[0] : 'Mitglied')).trim();
   $('greeting').textContent = `Hi, ${handle}`;
-  $('header-user').hidden = false;
-  $('header-user').textContent = `Freundessuche-Name: ${handle}`;
+  showHeaderUser(handle);
   try {
     await setDoc(doc(db, 'users', user.uid), {
       name: handle,
       nameLower: handle.toLowerCase(),
       updatedAt: serverTimestamp()
     }, { merge: true });
-  } catch { /* Profil-Sync optional nicht blockierend */ }
+  } catch { /* Profil-Sync blockiert die Anzeige nicht */ }
 }
 
-onAuthStateChanged(auth, async user => {
+onAuthStateChanged(auth, user => {
   form.hidden = !!user;
   $('account').hidden = !user;
   $('submit').disabled = false;
@@ -392,10 +407,9 @@ onAuthStateChanged(auth, async user => {
 
   if (user) {
     form.reset();
-    await syncUserProfile(user);
+    syncUserProfile(user);
   } else {
-    $('header-user').hidden = true;
-    $('header-user').textContent = '';
+    hideHeaderUser();
   }
 });
 
