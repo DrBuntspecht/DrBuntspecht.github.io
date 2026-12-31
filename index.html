@@ -75,6 +75,17 @@ dialog::backdrop { background:rgba(41,41,39,.55); }
 .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:28px; }
 figure img { width:100%; aspect-ratio:4/5; object-fit:cover; display:block; background:var(--washi); }
 figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
+
+/* Bauern-Bewertung und Nachrichtenformular */
+.pawn { display:inline-flex; align-items:center; gap:6px; margin-top:8px; padding:6px 12px; border-radius:99px; border:1px solid var(--line); background:transparent; color:var(--stone); font-size:14px; }
+.pawn svg { width:18px; height:22px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; transition:transform .25s; }
+.pawn:not(:disabled):hover svg { transform:translateY(-3px); }
+.pawn:disabled { opacity:.6; cursor:default; }
+.pawn.voted { opacity:1; background:var(--ai); border-color:var(--ai); color:var(--paper); }
+.pawn.voted svg { fill:currentColor; }
+#contact { margin-top:32px; padding-top:24px; border-top:1px solid var(--line); max-width:440px; }
+#contact textarea { width:100%; min-height:100px; margin-bottom:18px; padding:8px; font:inherit; background:transparent; border:1px solid var(--stone); }
+#contact .honey { display:none; }
 </style>
 </head>
 <body>
@@ -124,6 +135,19 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
   </div>
   <p id="view-status" role="status"></p>
   <div class="grid" id="view-grid"></div>
+  <form id="contact" hidden>
+    <h2>Interesse? Schreib mir.</h2>
+    <label for="c-name">Name</label>
+    <input id="c-name" name="name" autocomplete="name" maxlength="80" required>
+    <label for="c-mail">E-Mail</label>
+    <input id="c-mail" name="email" type="email" autocomplete="email" required>
+    <label for="c-msg">Nachricht</label>
+    <textarea id="c-msg" name="message" maxlength="2000" required></textarea>
+    <input class="honey" name="_honey" tabindex="-1" autocomplete="off">
+    <p style="font-size:13px;margin-bottom:12px">Deine Angaben werden über den Dienst FormSubmit per E-Mail übermittelt. <a href="datenschutz.html">Datenschutz</a></p>
+    <button type="submit">Nachricht senden</button>
+    <p id="c-status" role="status"></p>
+  </form>
 </dialog>
 
 <footer>© 2026 Dr. Buntspecht, Mainz<br><small><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></small></footer>
@@ -151,6 +175,8 @@ async function openView(key) {
   byId('view-text').textContent = view.text;
   byId('view-status').textContent = 'Bilder werden geladen …';
   byId('view-grid').replaceChildren();
+  byId('contact').hidden = key !== 'shop';
+  byId('c-status').textContent = '';
   byId('viewer').showModal();
 
   try {
@@ -174,7 +200,7 @@ async function openView(key) {
       img.loading = 'lazy';
       const caption = document.createElement('figcaption');
       caption.textContent = texte?.[file.name] || view.caption;
-      figure.append(img, caption);
+      figure.append(img, caption, pawnButton(`${view.folder}/${file.name}`));
       return figure;
     }));
   } catch {
@@ -182,11 +208,64 @@ async function openView(key) {
   }
 }
 
+// Daumen hoch in Bauernform: pro Konto und Bild nur einmal
+const pawnSvg = '<svg viewBox="0 0 24 30" aria-hidden="true"><circle cx="12" cy="6.5" r="4.5"/><path d="M7 12h10v2.5h-2.5c0 4 1.5 7 3.5 8.5H6c2-1.5 3.5-4.5 3.5-8.5H7zM4 24h16v4H4z"/></svg>';
+
+function pawnButton(path) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'pawn'; b.disabled = true;
+  b.innerHTML = pawnSvg + '<span></span>';
+  const count = b.querySelector('span');
+  const show = (n, voted) => {
+    count.textContent = n;
+    b.classList.toggle('voted', voted);
+    b.disabled = voted;
+    b.setAttribute('aria-pressed', voted);
+    b.setAttribute('aria-label', voted ? `Schon bewertet, ${n} Daumen hoch` : `Daumen hoch geben, bisher ${n}`);
+  };
+  const id = encodeURIComponent(path);
+  if (!window.likes?.user()) {
+    b.title = 'Zum Bewerten bitte anmelden';
+    b.setAttribute('aria-label', b.title);
+    return b;
+  }
+  b.title = 'Daumen hoch';
+  window.likes.read(id).then(r => show(r.count, r.voted)).catch(() => { b.title = 'Bewertung gerade nicht verfügbar'; });
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    try { await window.likes.add(id); } catch { /* schon bewertet oder offline */ }
+    window.likes.read(id).then(r => show(r.count, r.voted)).catch(() => { b.disabled = false; });
+  });
+  return b;
+}
+
+// Nachricht an den Betreiber
+byId('contact').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.target, button = form.querySelector('button'), status = byId('c-status');
+  button.disabled = true;
+  status.textContent = 'Wird gesendet …';
+  try {
+    const res = await fetch('https://formsubmit.co/ajax/barwigchristof@gmail.com', {
+      method:'POST', headers:{ 'Content-Type':'application/json', Accept:'application/json' },
+      body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), _subject:'Neue Anfrage aus dem Verkaufsshop' })
+    });
+    const data = await res.json();
+    if (!res.ok || String(data.success) !== 'true') throw new Error(data.message);
+    form.reset();
+    status.textContent = 'Danke! Deine Nachricht ist unterwegs.';
+  } catch {
+    status.textContent = 'Das hat leider nicht geklappt. Bitte versuche es später noch einmal.';
+  }
+  button.disabled = false;
+});
+
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => openView(b.dataset.view)));
 </script>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, doc, getDoc, setDoc, collection, getCountFromServer, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const auth = getAuth(initializeApp({
@@ -197,6 +276,17 @@ const auth = getAuth(initializeApp({
   messagingSenderId: "1075490932089",
   appId: "1:1075490932089:web:44f532194f78e41f539ba8"
 }));
+
+const db = getFirestore();
+const vote = id => doc(db, 'likes', id, 'stimmen', auth.currentUser.uid);
+window.likes = {
+  user: () => auth.currentUser,
+  read: async id => {
+    const [own, all] = await Promise.all([getDoc(vote(id)), getCountFromServer(collection(db, 'likes', id, 'stimmen'))]);
+    return { voted: own.exists(), count: all.data().count };
+  },
+  add: id => setDoc(vote(id), { am: serverTimestamp() })
+};
 
 const $ = id => document.getElementById(id);
 const form = $('login');
@@ -245,4 +335,6 @@ $('logout').addEventListener('click', () => signOut(auth));
 </script>
 </body>
 </html>
+
+
 
