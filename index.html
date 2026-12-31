@@ -21,6 +21,12 @@ body {
 h1, h2, .noren { font-family:"Hiragino Mincho ProN", "Yu Mincho", "Iowan Old Style", Palatino, Georgia, serif; font-weight:400; }
 h1 { font-size:clamp(32px,7vw,44px); letter-spacing:.04em; text-align:center; }
 header p { color:var(--stone); text-align:center; }
+.user-handle {
+  margin-top:6px;
+  font-size:13px;
+  color:var(--ai);
+  letter-spacing:.02em;
+}
 
 main {
   width:100%; max-width:340px;
@@ -70,8 +76,8 @@ footer a { color:inherit; }
 
 /* Shop, Galerie, Hintergrund und Blog */
 nav { display:flex; gap:16px; flex-wrap:wrap; justify-content:center; }
-nav button { border-color:var(--line); }
-nav button.locked { opacity:.65; border-style:dashed; }
+nav button { border-color:var(--line); opacity:1; border-style:solid; }
+nav button.locked { opacity:.65; border-style:dashed; color:var(--stone); }
 dialog {
   position:relative;
   margin:auto; width:min(880px, calc(100% - 24px)); max-height:85vh; padding:28px;
@@ -109,6 +115,7 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
 <header>
   <h1>Dr. Buntspecht</h1>
   <p>Schön, dass du da bist.</p>
+  <p id="header-user" class="user-handle" hidden></p>
 </header>
 
 <main>
@@ -216,10 +223,12 @@ async function openView(key) {
     byId('email').focus();
     return;
   }
+
   if (key === 'blog') {
     location.href = 'blog.html';
     return;
   }
+
   current = key;
   byId('view-title').textContent = view.title;
   byId('view-text').textContent = view.text;
@@ -235,7 +244,6 @@ async function openView(key) {
       const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${view.folder}`);
       if (!res.ok && res.status !== 404) throw new Error(res.status);
       const list = res.ok ? await res.json() : [];
-      // Eigene Bildtexte aus texte.json im selben Ordner (optional)
       let texte = {};
       try {
         const t = await fetch(`${view.folder}/texte.json`, { cache:'no-cache' });
@@ -344,7 +352,6 @@ const $ = id => document.getElementById(id);
 const form = $('login');
 let neu = false;
 
-// Zwischen Anmelden und Registrieren umschalten
 function setModus(an) {
   neu = an;
   document.querySelectorAll('.neu').forEach(f => { f.hidden = !an; f.disabled = !an; });
@@ -357,20 +364,38 @@ function setModus(an) {
   $('error').textContent = '';
 }
 
-onAuthStateChanged(auth, user => {
-  form.hidden = !!user;
-  $('account').hidden = !user;
-  $('submit').disabled = false;
-  if (user) {
-    form.reset();
-    $('greeting').textContent = `Hi, ${user.displayName || user.email.split('@')[0]}`;
-  }
+function updateUserUI(user, overrideName) {
+  const headerUser = $('header-user');
   const blogBtn = $('blog-btn');
-  if (blogBtn) {
-    blogBtn.classList.toggle('locked', !user);
-    blogBtn.textContent = user ? 'Blog' : '🔒 Blog';
-    blogBtn.title = user ? 'Zum Blog' : 'Nur für angemeldete Mitglieder';
+  if (user) {
+    const handle = overrideName || user.displayName || user.email.split('@')[0];
+    form.hidden = true;
+    $('account').hidden = false;
+    $('greeting').textContent = `Hi, ${handle}`;
+    headerUser.hidden = false;
+    headerUser.textContent = `Freundessuche-Name: ${handle}`;
+    if (blogBtn) {
+      blogBtn.classList.remove('locked');
+      blogBtn.textContent = 'Blog';
+      blogBtn.title = 'Zum Blog';
+    }
+  } else {
+    form.hidden = false;
+    $('account').hidden = true;
+    headerUser.hidden = true;
+    headerUser.textContent = '';
+    if (blogBtn) {
+      blogBtn.classList.add('locked');
+      blogBtn.textContent = '🔒 Blog';
+      blogBtn.title = 'Nur für angemeldete Mitglieder';
+    }
   }
+}
+
+onAuthStateChanged(auth, user => {
+  $('submit').disabled = false;
+  if (user) form.reset();
+  updateUserUI(user);
 });
 
 $('toggle').addEventListener('click', () => setModus(!neu));
@@ -393,7 +418,7 @@ form.addEventListener('submit', async event => {
       setModus(false);
       try {
         await updateProfile(user, { displayName: name });
-        $('greeting').textContent = `Hi, ${name}`;
+        updateUserUI(user, name);
       } catch { console.warn('Name konnte nicht gespeichert werden.'); }
     } else {
       await signInWithEmailAndPassword(auth, email, passwort);
@@ -432,4 +457,3 @@ $('logout').addEventListener('click', () => signOut(auth));
 </script>
 </body>
 </html>
-
