@@ -1799,4 +1799,23 @@ window.confirmClear = () => {
 })();
 </script>
 </body>
+  <script>
+// Speichern auch nach Pin-Platzieren, Kopieren und Löschen per Taste
+(() => {
+  const platzieren = placingItemAt;
+  placingItemAt = (x, y) => { platzieren(x, y); autoSave(); };
+
+  // Kopieren per langem Druck meldet sich nur über diesen Hinweis
+  const hinweis = showToast;
+  showToast = text => { hinweis(text); if (text.includes('Baustein kopiert')) autoSave(); };
+
+  document.addEventListener('keydown', e => {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && document.activeElement === document.body && !shoppingMode) autoSave();
+  });
+
+  // Hinweis für nicht angemeldete Besucher
+  document.querySelector('#login-gate div:nth-of-type(3)').textContent =
+    'Melde dich auf der Startseite an oder erstelle dort ein Konto.';
+})();
+</script>
 </html>
