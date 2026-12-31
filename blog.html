@@ -70,13 +70,6 @@ button:focus-visible { outline:2px solid var(--ai); outline-offset:3px; }
   background:var(--paper); border:1px solid var(--line); border-radius:2px;
   font-size:14px;
 }
-.info-panel p { margin-bottom:12px; }
-.alert-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-.alert-row label { margin:0; }
-.alert-row select {
-  font:inherit; padding:4px 8px; color:inherit;
-  background:transparent; border:1px solid var(--stone); border-radius:2px;
-}
 
 /* Freunde-Listen */
 .friend-list { list-style:none; display:flex; flex-direction:column; gap:10px; margin-top:12px; }
@@ -126,14 +119,6 @@ footer { text-align:center; font-size:13px; color:var(--stone); margin-top:24px;
     </div>
     <div id="info-panel" class="info-panel" hidden>
       <p>Hier ist sie also, die nächste SocialMedia-Variante, nach der niemand gefragt hat. Vorteile sind: Hier bleibt alles im kleinen Raum - keine Werbung - keine Sicherheitslücken (hoffentlich).</p>
-      <div class="alert-row">
-        <label for="friend-alert">Freunde-Alert</label>
-        <select id="friend-alert">
-          <option value="nein">Nein</option>
-          <option value="ja">Ja</option>
-        </select>
-        <span id="alert-status" class="badge" role="status"></span>
-      </div>
     </div>
   </header>
 
@@ -225,34 +210,11 @@ let myName = '';
 let friendIds = [];
 let allRelations = new Map();
 
-// --- Info-Button & Freunde-Alert ---
+// --- Info-Button ---
 $('info-btn').addEventListener('click', () => {
   const panel = $('info-panel');
   panel.hidden = !panel.hidden;
   $('info-btn').setAttribute('aria-expanded', String(!panel.hidden));
-});
-
-async function loadAlertSetting() {
-  try {
-    const s = await getDoc(doc(db, 'users', me.uid));
-    $('friend-alert').value = (s.exists() && s.data().friendAlert === true) ? 'ja' : 'nein';
-  } catch (e) {
-    console.warn('Freunde-Alert konnte nicht geladen werden:', e);
-  }
-}
-
-$('friend-alert').addEventListener('change', async e => {
-  const st = $('alert-status');
-  if (!me) return;
-  st.textContent = 'Speichere …';
-  try {
-    await setDoc(doc(db, 'users', me.uid), {
-      friendAlert: e.target.value === 'ja'
-    }, { merge: true });
-    st.textContent = 'Gespeichert';
-  } catch (err) {
-    st.textContent = 'Fehler: ' + err.message;
-  }
 });
 
 onAuthStateChanged(auth, async user => {
@@ -277,7 +239,6 @@ onAuthStateChanged(auth, async user => {
     console.warn('Profil konnte nicht gespeichert werden:', e);
   }
 
-  loadAlertSetting();
   await refreshAll();
 });
 
