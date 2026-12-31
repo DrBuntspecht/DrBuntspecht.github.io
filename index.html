@@ -135,7 +135,8 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
   </div>
   <p id="view-status" role="status"></p>
   <div class="grid" id="view-grid"></div>
-  <form id="contact" hidden>
+  <form id="contact" action="https://formsubmit.co/barwigchristof@gmail.com" method="post" target="_blank" hidden>
+    <input type="hidden" name="_subject" value="Neue Anfrage aus dem Verkaufsshop">
     <h2>Interesse? Schreib mir.</h2>
     <label for="c-name">Name</label>
     <input id="c-name" name="name" autocomplete="name" maxlength="80" required>
@@ -146,7 +147,7 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
     <input class="honey" name="_honey" tabindex="-1" autocomplete="off">
     <p style="font-size:13px;margin-bottom:12px">Deine Angaben werden über den Dienst FormSubmit per E-Mail übermittelt. <a href="datenschutz.html">Datenschutz</a></p>
     <button type="submit">Nachricht senden</button>
-    <p id="c-status" role="status"></p>
+    <p id="c-status" role="status" style="font-size:13px;margin-top:10px">Zum Abschluss öffnet sich eine Seite von FormSubmit.</p>
   </form>
 </dialog>
 
@@ -176,7 +177,6 @@ async function openView(key) {
   byId('view-status').textContent = 'Bilder werden geladen …';
   byId('view-grid').replaceChildren();
   byId('contact').hidden = key !== 'shop';
-  byId('c-status').textContent = '';
   byId('viewer').showModal();
 
   try {
@@ -238,27 +238,6 @@ function pawnButton(path) {
   });
   return b;
 }
-
-// Nachricht an den Betreiber
-byId('contact').addEventListener('submit', async event => {
-  event.preventDefault();
-  const form = event.target, button = form.querySelector('button'), status = byId('c-status');
-  button.disabled = true;
-  status.textContent = 'Wird gesendet …';
-  try {
-    const res = await fetch('https://formsubmit.co/ajax/barwigchristof@gmail.com', {
-      method:'POST', headers:{ 'Content-Type':'application/json', Accept:'application/json' },
-      body: JSON.stringify({ ...Object.fromEntries(new FormData(form)), _subject:'Neue Anfrage aus dem Verkaufsshop' })
-    });
-    const data = await res.json();
-    if (!res.ok || String(data.success) !== 'true') throw new Error(data.message);
-    form.reset();
-    status.textContent = 'Danke! Deine Nachricht ist unterwegs.';
-  } catch (e) {
-    status.textContent = `Das hat leider nicht geklappt: ${e.message || 'keine Antwort vom Versanddienst'}`;
-  }
-  button.disabled = false;
-});
 
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => openView(b.dataset.view)));
 </script>
