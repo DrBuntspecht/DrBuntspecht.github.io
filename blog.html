@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blog – Dr. Buntspecht</title>
+<style>
+:root {
+  --washi:#ebe8e1; --paper:#f6f4ef; --sumi:#292927; --stone:#66635c;
+  --oak:#a98760; --ai:#34465a; --line:#cfcac0; --err:#8c3b2e;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+[hidden] { display:none !important; }
+body {
+  min-height:100vh; padding:32px 20px 64px;
+  background:var(--washi); color:var(--sumi);
+  font:16px/1.6 "Avenir Next", "Segoe UI", system-ui, sans-serif;
+}
+h1, h2, h3 {
+  font-family:"Hiragino Mincho ProN", "Yu Mincho", "Iowan Old Style", Palatino, Georgia, serif;
+  font-weight:400;
+}
+.wrap { max-width:760px; margin:0 auto; display:flex; flex-direction:column; gap:32px; }
+header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid var(--line); padding-bottom:16px; }
+header h1 { font-size:clamp(26px, 5vw, 34px); letter-spacing:.03em; }
+.nav-links { display:flex; gap:12px; align-items:center; font-size:14px; }
+a.back { color:var(--sumi); text-decoration:none; border-bottom:1px solid var(--stone); }
+
+.card {
+  background:var(--paper); border:1px solid var(--line);
+  border-radius:2px; padding:24px;
+}
+.card h2 { font-size:20px; margin-bottom:14px; }
+
+label { display:block; font-size:14px; color:var(--stone); margin-bottom:4px; }
+input[type="text"], input[type="search"], textarea {
+  width:100%; padding:8px 0; margin-bottom:14px;
+  font:inherit; color:inherit; background:transparent;
+  border:0; border-bottom:1px solid var(--stone); border-radius:0;
+}
+textarea { border:1px solid var(--stone); padding:8px; min-height:76px; resize:vertical; }
+input:focus, textarea:focus { outline:0; border-color:var(--ai); }
+input[type="file"] { margin-bottom:14px; font-size:14px; }
+
+button {
+  font:inherit; font-size:14px; cursor:pointer;
+  padding:8px 18px; border-radius:2px;
+  border:1px solid var(--sumi); background:var(--sumi); color:var(--paper);
+}
+button.quiet { background:transparent; color:var(--sumi); border-color:var(--line); }
+button.small { padding:5px 12px; font-size:13px; }
+button:disabled { opacity:.5; cursor:wait; }
+button:focus-visible { outline:2px solid var(--ai); outline-offset:3px; }
+
+.status { font-size:14px; color:var(--stone); margin-top:8px; min-height:20px; }
+.status.err { color:var(--err); }
+.row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.row input[type="search"] { flex:1; margin-bottom:0; }
+
+/* Freunde-Listen */
+.friend-list { list-style:none; display:flex; flex-direction:column; gap:10px; margin-top:12px; }
+.friend-list li {
+  display:flex; justify-content:space-between; align-items:center; gap:10px;
+  padding:8px 0; border-bottom:1px solid var(--line); font-size:15px;
+}
+.friend-list li:last-child { border-bottom:0; }
+.badge { font-size:12px; color:var(--stone); }
+
+/* Feed / Beiträge */
+#feed { display:flex; flex-direction:column; gap:28px; }
+.post-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:12px; }
+.post-author { font-weight:600; }
+.post-date { font-size:13px; color:var(--stone); }
+.post-img { width:100%; max-height:560px; object-fit:contain; background:var(--washi); display:block; border-radius:2px; }
+.post-caption { margin:12px 0; white-space:pre-line; }
+
+.actions { display:flex; align-items:center; gap:12px; padding-top:8px; border-top:1px solid var(--line); }
+.pawn {
+  display:inline-flex; align-items:center; gap:6px;
+  padding:5px 12px; border-radius:99px;
+  border:1px solid var(--line); background:transparent; color:var(--stone); font-size:14px;
+}
+.pawn svg { width:16px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linejoin:round; }
+.pawn.voted { background:var(--ai); border-color:var(--ai); color:var(--paper); }
+.pawn.voted svg { fill:currentColor; }
+
+/* Kommentare */
+.comments { margin-top:14px; padding-top:12px; border-top:1px dashed var(--line); }
+.comment-list { list-style:none; display:flex; flex-direction:column; gap:6px; margin-bottom:10px; font-size:14px; }
+.comment-list strong { font-weight:600; }
+.comment-form { display:flex; gap:8px; }
+.comment-form input { margin-bottom:0; flex:1; font-size:14px; }
+
+footer { text-align:center; font-size:13px; color:var(--stone); margin-top:24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Blog</h1>
+    <div class="nav-links">
+      <span id="whoami"></span>
+      <a class="back" href="index.html">← Startseite</a>
+    </div>
+  </header>
+
+  <section id="gate" class="card" hidden>
+    <h2>Bitte zuerst anmelden</h2>
+    <p style="margin-bottom:16px; color:var(--stone);">Der Blog ist nur für angemeldete Mitglieder sichtbar.</p>
+    <a href="index.html"><button type="button">Zur Anmeldung</button></a>
+  </section>
+
+  <main id="app" hidden style="display:flex; flex-direction:column; gap:28px;">
+
+    <!-- 1. Beitrag erstellen -->
+    <section class="card">
+      <h2>Neuer Beitrag</h2>
+      <form id="post-form">
+        <label for="post-file">Bild auswählen (max. 5 MB)</label>
+        <input id="post-file" type="file" accept="image/*" required>
+        <label for="post-caption">Bildunterschrift</label>
+        <textarea id="post-caption" maxlength="1000" placeholder="Was möchtest du mit deinen Freunden teilen?"></textarea>
+        <button id="post-submit" type="submit">Teilen</button>
+        <p id="post-status" class="status" role="status"></p>
+      </form>
+    </section>
+
+    <!-- 2. Freunde suchen & verwalten -->
+    <section class="card">
+      <h2>Freunde</h2>
+      <form id="search-form" class="row">
+        <input id="search-input" type="search" placeholder="Nach Namen suchen …" autocomplete="off">
+        <button type="submit" class="quiet">Suchen</button>
+      </form>
+      <p id="search-status" class="status" role="status"></p>
+      <ul id="search-results" class="friend-list"></ul>
+
+      <div id="requests-wrap" hidden style="margin-top:20px;">
+        <h3>Offene Anfragen</h3>
+        <ul id="requests-list" class="friend-list"></ul>
+      </div>
+
+      <div id="friends-wrap" style="margin-top:20px;">
+        <h3>Deine Freunde (<span id="friends-count">0</span>)</h3>
+        <ul id="friends-list" class="friend-list"></ul>
+      </div>
+    </section>
+
+    <!-- 3. Feed -->
+    <section>
+      <h2 style="margin-bottom:16px;">Beiträge</h2>
+      <p id="feed-status" class="status" role="status"></p>
+      <div id="feed"></div>
+    </section>
+
+  </main>
+
+  <footer>© 2026 Dr. Buntspecht, Mainz</footer>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import {
+  getFirestore, doc, getDoc, setDoc, addDoc, deleteDoc, updateDoc,
+  collection, query, where, orderBy, getDocs, getCountFromServer, serverTimestamp, limit
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import {
+  getStorage, ref, uploadBytes, getDownloadURL, deleteObject
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyCTSYRwq9G9inKW-bEnLC90I19J4oTTkp8",
+  authDomain: "drbuntspecht-f92ba.firebaseapp.com",
+  projectId: "drbuntspecht-f92ba",
+  storageBucket: "drbuntspecht-f92ba.firebasestorage.app",
+  messagingSenderId: "1075490932089",
+  appId: "1:1075490932089:web:44f532194f78e41f539ba8"
+});
+
+const auth = getAuth(app);
+const db = getFirestore(app);
+const storage = getStorage(app);
+
+const $ = id => document.getElementById(id);
+const pawnSvg = '<svg viewBox="0 0 24 30" aria-hidden="true"><circle cx="12" cy="6.5" r="4.5"/><path d="M7 12h10v2.5h-2.5c0 4 1.5 7 3.5 8.5H6c2-1.5 3.5-4.5 3.5-8.5H7zM4 24h16v4H4z"/></svg>';
+
+const pairId = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
+const formatDate = ts => ts?.toDate ? ts.toDate().toLocaleString('de-DE', { dateStyle:'medium', timeStyle:'short' }) : '';
+
+let me = null;
+let myName = '';
+let friendIds = [];
+let allRelations = new Map(); // otherUid -> { id, status, requester }
+
+onAuthStateChanged(auth, async user => {
+  if (!user) {
+    $('gate').hidden = false;
+    $('app').hidden = true;
+    return;
+  }
+  me = user;
+  myName = user.displayName || user.email.split('@')[0];
+  $('whoami').textContent = `Hi, ${myName}`;
+  $('gate').hidden = true;
+  $('app').hidden = false;
+
+  // Eigenes Profil für die Freundessuche anlegen/aktualisieren
+  try {
+    await setDoc(doc(db, 'users', me.uid), {
+      name: myName,
+      nameLower: myName.toLowerCase(),
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+  } catch (e) {
+    console.warn('Profil konnte nicht gespeichert werden:', e);
+  }
+
+  await refreshAll();
+});
+
+async function refreshAll() {
+  await loadFriendships();
+  await loadFeed();
+}
+
+// --- 1. Freundschaften laden ---
+async function loadFriendships() {
+  const q = query(collection(db, 'friendships'), where('users', 'array-contains', me.uid));
+  const snap = await getDocs(q);
+  allRelations.clear();
+  friendIds = [];
+  const incoming = [];
+  const accepted = [];
+
+  for (const d of snap.docs) {
+    const data = d.data();
+    const otherUid = data.users.find(u => u !== me.uid);
+    allRelations.set(otherUid, { id: d.id, ...data });
+    if (data.status === 'accepted') {
+      friendIds.push(otherUid);
+      accepted.push({ relId: d.id, uid: otherUid });
+    } else if (data.requester !== me.uid) {
+      incoming.push({ relId: d.id, uid: otherUid });
+    }
+  }
+
+  // Namen nachladen
+  const getUserName = async uid => {
+    const s = await getDoc(doc(db, 'users', uid));
+    return s.exists() ? s.data().name : 'Mitglied';
+  };
+
+  // Offene Anfragen rendern
+  $('requests-wrap').hidden = incoming.length === 0;
+  $('requests-list').replaceChildren();
+  for (const req of incoming) {
+    const name = await getUserName(req.uid);
+    const li = document.createElement('li');
+    const span = document.createElement('span');
+    span.textContent = name;
+    const btns = document.createElement('div');
+    btns.className = 'row';
+    const accept = document.createElement('button');
+    accept.className = 'small';
+    accept.textContent = 'Annehmen';
+    accept.onclick = async () => {
+      await updateDoc(doc(db, 'friendships', req.relId), { status: 'accepted', updatedAt: serverTimestamp() });
+      await refreshAll();
+    };
+    const decline = document.createElement('button');
+    decline.className = 'small quiet';
+    decline.textContent = 'Ablehnen';
+    decline.onclick = async () => {
+      await deleteDoc(doc(db, 'friendships', req.relId));
+      await refreshAll();
+    };
+    btns.append(accept, decline);
+    li.append(span, btns);
+    $('requests-list').append(li);
+  }
+
+  // Freunde rendern
+  $('friends-count').textContent = accepted.length;
+  $('friends-list').replaceChildren();
+  if (!accepted.length) {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="badge">Noch keine Freunde hinzugefügt.</span>';
+    $('friends-list').append(li);
+    return;
+  }
+  for (const f of accepted) {
+    const name = await getUserName(f.uid);
+    const li = document.createElement('li');
+    const span = document.createElement('span');
+    span.textContent = name;
+    const rem = document.createElement('button');
+    rem.className = 'small quiet';
+    rem.textContent = 'Entfernen';
+    rem.onclick = async () => {
+      if (!confirm(`${name} wirklich als Freund entfernen?`)) return;
+      await deleteDoc(doc(db, 'friendships', f.relId));
+      await refreshAll();
+    };
+    li.append(span, rem);
+    $('friends-list').append(li);
+  }
+}
+
+// --- 2. Freundessuche ---
+$('search-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const term = $('search-input').value.trim().toLowerCase();
+  const status = $('search-status');
+  const list = $('search-results');
+  list.replaceChildren();
+  if (!term) { status.textContent = 'Bitte gib einen Namen ein.'; return; }
+
+  status.textContent = 'Suche läuft …';
+  try {
+    const q = query(
+      collection(db, 'users'),
+      where('nameLower', '>=', term),
+      where('nameLower', '<=', term + '\uf8ff'),
+      limit(15)
+    );
+    const snap = await getDocs(q);
+    const hits = snap.docs.filter(d => d.id !== me.uid);
+    if (!hits.length) {
+      status.textContent = 'Keine passenden Mitglieder gefunden.';
+      return;
+    }
+    status.textContent = '';
+    for (const d of hits) {
+      const uid = d.id;
+      const name = d.data().name || 'Mitglied';
+      const li = document.createElement('li');
+      const label = document.createElement('span');
+      label.textContent = name;
+      li.append(label);
+
+      const rel = allRelations.get(uid);
+      if (rel?.status === 'accepted') {
+        const b = document.createElement('span');
+        b.className = 'badge';
+        b.textContent = 'Bereits befreundet';
+        li.append(b);
+      } else if (rel?.status === 'pending') {
+        const b = document.createElement('span');
+        b.className = 'badge';
+        b.textContent = rel.requester === me.uid ? 'Anfrage gesendet' : 'Anfrage wartet oben';
+        li.append(b);
+      } else {
+        const btn = document.createElement('button');
+        btn.className = 'small';
+        btn.textContent = 'Anfragen';
+        btn.onclick = async () => {
+          btn.disabled = true;
+          const id = pairId(me.uid, uid);
+          await setDoc(doc(db, 'friendships', id), {
+            users: [me.uid, uid].sort(),
+            requester: me.uid,
+            status: 'pending',
+            updatedAt: serverTimestamp()
+          });
+          await loadFriendships();
+          btn.textContent = 'Gesendet';
+        };
+        li.append(btn);
+      }
+      list.append(li);
+    }
+  } catch (err) {
+    status.classList.add('err');
+    status.textContent = 'Suche fehlgeschlagen: ' + err.message;
+  }
+});
+
+// --- 3. Neuen Beitrag hochladen ---
+$('post-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const file = $('post-file').files[0];
+  const caption = $('post-caption').value.trim();
+  const status = $('post-status');
+  const btn = $('post-submit');
+  status.classList.remove('err');
+
+  if (!file) { status.textContent = 'Bitte wähle ein Bild aus.'; return; }
+  if (file.size > 5 * 1024 * 1024) {
+    status.classList.add('err');
+    status.textContent = 'Das Bild ist größer als 5 MB.';
+    return;
+  }
+
+  btn.disabled = true;
+  status.textContent = 'Bild wird hochgeladen …';
+  try {
+    const safeName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+    const imagePath = `blog/${me.uid}/${safeName}`;
+    const storageRef = ref(storage, imagePath);
+    await uploadBytes(storageRef, file, { contentType: file.type });
+    const imageUrl = await getDownloadURL(storageRef);
+
+    await addDoc(collection(db, 'posts'), {
+      authorId: me.uid,
+      authorName: myName,
+      caption,
+      imagePath,
+      imageUrl,
+      createdAt: serverTimestamp()
+    });
+
+    $('post-form').reset();
+    status.textContent = 'Beitrag wurde geteilt.';
+    await loadFeed();
+  } catch (err) {
+    status.classList.add('err');
+    status.textContent = 'Upload fehlgeschlagen: ' + err.message;
+  }
+  btn.disabled = false;
+});
+
+// --- 4. Feed laden (eigene Beiträge + Freunde) ---
+async function loadFeed() {
+  const feed = $('feed');
+  const status = $('feed-status');
+  feed.replaceChildren();
+  status.textContent = 'Beiträge werden geladen …';
+
+  try {
+    // Firestore erlaubt max. 30 IDs pro 'in'-Abfrage
+    const visibleIds = [me.uid, ...friendIds].slice(0, 30);
+    const q = query(
+      collection(db, 'posts'),
+      where('authorId', 'in', visibleIds),
+      orderBy('createdAt', 'desc'),
+      limit(40)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) {
+      status.textContent = 'Noch keine Beiträge vorhanden. Teile das erste Bild!';
+      return;
+    }
+    status.textContent = '';
+    for (const d of snap.docs) {
+      feed.append(await renderPost(d.id, d.data()));
+    }
+  } catch (err) {
+    status.classList.add('err');
+    status.textContent = 'Beiträge konnten nicht geladen werden: ' + err.message;
+  }
+}
+
+async function renderPost(postId, data) {
+  const card = document.createElement('article');
+  card.className = 'card';
+
+  const head = document.createElement('div');
+  head.className = 'post-head';
+  const author = document.createElement('span');
+  author.className = 'post-author';
+  author.textContent = data.authorName || 'Mitglied';
+  const meta = document.createElement('span');
+  meta.className = 'post-date';
+  meta.textContent = formatDate(data.createdAt);
+  head.append(author, meta);
+
+  const img = document.createElement('img');
+  img.className = 'post-img';
+  img.src = data.imageUrl;
+  img.alt = data.caption || `Beitrag von ${data.authorName}`;
+  img.loading = 'lazy';
+
+  card.append(head, img);
+
+  if (data.caption) {
+    const cap = document.createElement('p');
+    cap.className = 'post-caption';
+    cap.textContent = data.caption;
+    card.append(cap);
+  }
+
+  // Aktionen: Bauern-Like + Löschen (nur eigener Beitrag)
+  const actions = document.createElement('div');
+  actions.className = 'actions';
+  const likeBtn = await createLikeButton(postId);
+  actions.append(likeBtn);
+
+  if (data.authorId === me.uid) {
+    const del = document.createElement('button');
+    del.className = 'small quiet';
+    del.style.marginLeft = 'auto';
+    del.textContent = 'Löschen';
+    del.onclick = async () => {
+      if (!confirm('Diesen Beitrag wirklich löschen?')) return;
+      await deleteDoc(doc(db, 'posts', postId));
+      if (data.imagePath) {
+        try { await deleteObject(ref(storage, data.imagePath)); } catch { /* ignorieren */ }
+      }
+      card.remove();
+    };
+    actions.append(del);
+  }
+  card.append(actions);
+
+  // Kommentare
+  const commentsBox = await createCommentsSection(postId);
+  card.append(commentsBox);
+
+  return card;
+}
+
+async function createLikeButton(postId) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'pawn';
+  b.innerHTML = pawnSvg + '<span>0</span>';
+  const span = b.querySelector('span');
+  const likeRef = doc(db, 'posts', postId, 'likes', me.uid);
+  const likesCol = collection(db, 'posts', postId, 'likes');
+
+  const refresh = async () => {
+    const [own, all] = await Promise.all([getDoc(likeRef), getCountFromServer(likesCol)]);
+    const voted = own.exists();
+    span.textContent = all.data().count;
+    b.classList.toggle('voted', voted);
+    b.setAttribute('aria-pressed', voted);
+    return voted;
+  };
+
+  let voted = await refresh();
+  b.onclick = async () => {
+    b.disabled = true;
+    try {
+      if (voted) await deleteDoc(likeRef);
+      else await setDoc(likeRef, { am: serverTimestamp() });
+      voted = await refresh();
+    } finally {
+      b.disabled = false;
+    }
+  };
+  return b;
+}
+
+async function createCommentsSection(postId) {
+  const box = document.createElement('div');
+  box.className = 'comments';
+  const list = document.createElement('ul');
+  list.className = 'comment-list';
+  const commentsCol = collection(db, 'posts', postId, 'comments');
+
+  const loadComments = async () => {
+    list.replaceChildren();
+    const snap = await getDocs(query(commentsCol, orderBy('createdAt', 'asc')));
+    for (const c of snap.docs) {
+      const cd = c.data();
+      const li = document.createElement('li');
+      const strong = document.createElement('strong');
+      strong.textContent = `${cd.authorName}: `;
+      li.append(strong, document.createTextNode(cd.text));
+      list.append(li);
+    }
+  };
+  await loadComments();
+
+  const form = document.createElement('form');
+  form.className = 'comment-form';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.maxLength = 400;
+  input.placeholder = 'Kommentar schreiben …';
+  input.required = true;
+  const submit = document.createElement('button');
+  submit.type = 'submit';
+  submit.className = 'small quiet';
+  submit.textContent = 'Senden';
+  form.append(input, submit);
+
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    submit.disabled = true;
+    try {
+      await addDoc(commentsCol, {
+        authorId: me.uid,
+        authorName: myName,
+        text,
+        createdAt: serverTimestamp()
+      });
+      input.value = '';
+      await loadComments();
+    } finally {
+      submit.disabled = false;
+    }
+  };
+
+  box.append(list, form);
+  return box;
+}
+</script>
+</body>
+</html>
