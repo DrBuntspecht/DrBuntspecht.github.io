@@ -60,7 +60,8 @@ button:focus-visible, .noren:focus-visible { outline:2px solid var(--ai); outlin
 .caption { display:block; margin-top:18px; color:var(--sumi); font:16px/1.6 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
 @media (prefers-reduced-motion:reduce) { .cloth span { transition:none; } }
 
-footer { font-size:13px; color:var(--stone); }
+footer { font-size:13px; color:var(--stone); text-align:center; }
+footer a { color:inherit; }
 
 /* Shop und Galerie */
 nav { display:flex; gap:16px; flex-wrap:wrap; justify-content:center; }
@@ -112,6 +113,7 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
 <nav aria-label="Weitere Bereiche">
   <button type="button" class="quiet" data-view="shop">Verkaufsshop</button>
   <button type="button" class="quiet" data-view="galerie">Galerie</button>
+  <button type="button" class="quiet" data-view="hintergrund">Hintergrund</button>
 </nav>
 
 <dialog id="viewer" aria-labelledby="view-title">
@@ -123,12 +125,13 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
   <div class="grid" id="view-grid"></div>
 </dialog>
 
-<footer>© 2026 Dr. Buntspecht, Mainz</footer>
+<footer>© 2026 Dr. Buntspecht, Mainz<br><small><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></small></footer>
 
 <script>
 const views = {
   shop: { title:'Verkaufsshop', folder:'bilder', text:'Ausgewählte Stücke. Preise auf Anfrage.', caption:'Einzelstück, mit Liebe ausgesucht.' },
-  galerie: { title:'Galerie', folder:'bilder/galerie', text:'Eindrücke und Lieblingsmomente.', caption:'Ein Augenblick, festgehalten.' }
+  galerie: { title:'Galerie', folder:'bilder/galerie', text:'Eindrücke und Lieblingsmomente.', caption:'Ein Augenblick, festgehalten.' },
+  hintergrund: { title:'Hintergrund', folder:'bilder/hintergrund', text:'Ein Blick hinter die Kulissen.', caption:'Ein Stück Geschichte.' }
 };
 
 // Repository aus der Adresse ableiten (GitHub Pages)
