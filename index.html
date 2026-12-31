@@ -142,7 +142,7 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
 
 <dialog id="viewer" aria-labelledby="view-title">
   <div class="head">
-    <div><h2 id="view-title"></h2><p id="view-text"></p></div>
+    <div><h2 id="view-title"></h2><p id="view-text" style="white-space:pre-line"></p></div>
     <form method="dialog"><button class="quiet">Schließen</button></form>
   </div>
   <p id="view-status" role="status"></p>
@@ -150,7 +150,6 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
   <form id="contact" action="https://api.web3forms.com/submit" method="post" hidden>
     <input type="hidden" name="access_key" value="80866621-720d-4574-9ea5-938d5fb4f6c3">
     <input type="hidden" name="subject" value="Neue Anfrage aus dem Verkaufsshop">
-    <p id="shop-text" style="white-space:pre-line;margin-bottom:24px"></p>
     <h2>Interesse? Schreib mir.</h2>
     <label for="c-name">Name</label>
     <input id="c-name" name="name" autocomplete="name" maxlength="80" required>
@@ -187,8 +186,7 @@ async function openView(key) {
   const view = views[key];
   current = key;
   byId('view-title').textContent = view.title;
-  byId('view-text').textContent = key === 'shop' ? '' : view.text;
-  byId('shop-text').textContent = key === 'shop' ? view.text : '';
+  byId('view-text').textContent = view.text;
   byId('view-status').textContent = 'Bilder werden geladen …';
   byId('view-grid').replaceChildren();
   byId('contact').hidden = key !== 'shop';
