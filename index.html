@@ -364,38 +364,39 @@ function setModus(an) {
   $('error').textContent = '';
 }
 
-function updateUserUI(user, overrideName) {
-  const headerUser = $('header-user');
-  const blogBtn = $('blog-btn');
-  if (user) {
-    const handle = overrideName || user.displayName || user.email.split('@')[0];
-    form.hidden = true;
-    $('account').hidden = false;
-    $('greeting').textContent = `Hi, ${handle}`;
-    headerUser.hidden = false;
-    headerUser.textContent = `Freundessuche-Name: ${handle}`;
-    if (blogBtn) {
-      blogBtn.classList.remove('locked');
-      blogBtn.textContent = 'Blog';
-      blogBtn.title = 'Zum Blog';
-    }
-  } else {
-    form.hidden = false;
-    $('account').hidden = true;
-    headerUser.hidden = true;
-    headerUser.textContent = '';
-    if (blogBtn) {
-      blogBtn.classList.add('locked');
-      blogBtn.textContent = '🔒 Blog';
-      blogBtn.title = 'Nur für angemeldete Mitglieder';
-    }
-  }
+async function syncUserProfile(user, explicitName) {
+  const handle = (explicitName || user.displayName || user.email.split('@')[0]).trim();
+  $('greeting').textContent = `Hi, ${handle}`;
+  $('header-user').hidden = false;
+  $('header-user').textContent = `Freundessuche-Name: ${handle}`;
+  try {
+    await setDoc(doc(db, 'users', user.uid), {
+      name: handle,
+      nameLower: handle.toLowerCase(),
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+  } catch { /* Profil-Sync optional nicht blockierend */ }
 }
 
-onAuthStateChanged(auth, user => {
+onAuthStateChanged(auth, async user => {
+  form.hidden = !!user;
+  $('account').hidden = !user;
   $('submit').disabled = false;
-  if (user) form.reset();
-  updateUserUI(user);
+
+  const blogBtn = $('blog-btn');
+  if (blogBtn) {
+    blogBtn.classList.toggle('locked', !user);
+    blogBtn.textContent = user ? 'Blog' : '🔒 Blog';
+    blogBtn.title = user ? 'Zum Blog' : 'Nur für angemeldete Mitglieder';
+  }
+
+  if (user) {
+    form.reset();
+    await syncUserProfile(user);
+  } else {
+    $('header-user').hidden = true;
+    $('header-user').textContent = '';
+  }
 });
 
 $('toggle').addEventListener('click', () => setModus(!neu));
@@ -418,8 +419,8 @@ form.addEventListener('submit', async event => {
       setModus(false);
       try {
         await updateProfile(user, { displayName: name });
-        updateUserUI(user, name);
       } catch { console.warn('Name konnte nicht gespeichert werden.'); }
+      await syncUserProfile(user, name);
     } else {
       await signInWithEmailAndPassword(auth, email, passwort);
     }
