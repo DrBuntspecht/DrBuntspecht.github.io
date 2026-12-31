@@ -4,7 +4,6 @@
 <meta charset="UTF-8">  
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">  
 <title>Supermarkt-Planer – Dr. Buntspecht</title>  
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">  
 <style>  
 :root {  
   --bg: #fdf6f0;  
@@ -385,6 +384,44 @@ body.shopping-mode .sp-icon-btn {
   animation: pin-pop 0.25s cubic-bezier(.5,1.8,.5,1) 1;  
 }  
 </style>  
+<style>
+/* Japandi-Design für supermarkt.html (nach dem vorhandenen <style> einbinden) */
+:root {
+  --bg:#ebe8e1; --surface:#f6f4ef; --surface2:#e4e0d7; --accent:#34465a; --accent2:#6f7f69;
+  --gold:#a98760; --ink:#292927; --muted:#66635c; --border:#d6d1c7; --shadow:rgba(41,41,39,.08);
+}
+body, button, input { font-family:"Avenir Next","Segoe UI",system-ui,sans-serif !important; }
+.topbar-logo, .sp-title, .modal-title { font-family:"Hiragino Mincho ProN","Yu Mincho",Palatino,Georgia,serif !important; font-weight:400; }
+.topbar { box-shadow:none; border-bottom:3px solid var(--gold); }
+.topbar-logo span:first-child { font-style:normal; color:var(--ink); }
+.canvas-wrap { background:var(--bg); overscroll-behavior:contain; }
+#supermarkt-canvas { touch-action:pan-x pan-y; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.btn, .sp-add-btn, .sp-input, .topbar-name, .palette-item, .sp-item, .toggle-btn,
+.modal-box, .mobile-dropdown, .mobile-menu-item, .ctx-menu, .text-popup { border-radius:3px !important; }
+.palette-item, .sp-item { box-shadow:none; }
+button, .palette-item, .sp-item { touch-action:manipulation; }
+button:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.topbar-name { font-size:16px; min-width:0; }
+.place-banner { white-space:normal; width:max-content; border-radius:3px; box-shadow:none; }
+.toast { top:66px; bottom:auto; white-space:normal; width:max-content; border-radius:3px; transform:translate(-50%,-150px); visibility:hidden; }
+.toast.show { transform:translate(-50%,0); visibility:visible; }
+.place-banner { bottom:96px; }
+.place-banner:not(.show) { visibility:hidden; }
+
+[data-block^="regal"] .pi-icon { background:#c3ccb5 !important; }
+[data-block="frische"] .pi-icon { background:#d9bfae !important; }
+[data-block="obst"] .pi-icon { background:#e0c995 !important; }
+[data-block="kuehl"] .pi-icon { background:#b4c3cc !important; }
+[data-block="eingang"] .pi-icon { background:#66635c !important; }
+[data-block="kasse"] .pi-icon { background:#c2b5c2 !important; }
+
+@media (max-width:768px) {
+  .palette, .shopping-panel { height:60vh !important; height:60dvh !important; overscroll-behavior:contain; }
+  .palette, .shopping-panel { padding-bottom:84px; }
+  .toggle-btn.toggle-left, .toggle-btn.toggle-right { bottom:calc(16px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; animation:none !important; } }
+</style>
 </head>  
 <body>  
   
@@ -1531,6 +1568,92 @@ document.addEventListener('keydown', function(e) {
 document.getElementById('help-modal').addEventListener('mousedown', function(e) {  
   if (e.target === this) closeHelpModal();  
 });  
+</script>  
+<script>
+// Verbesserungen für supermarkt.html (direkt vor </body> einbinden)
+
+// Gedeckte Farben, auch für bereits gespeicherte Blöcke
+const farben = { regal:'#c3ccb5', regal_v:'#c3ccb5', regal_k:'#c3ccb5', regal_kv:'#c3ccb5',
+  frische:'#d9bfae', obst:'#e0c995', kuehl:'#b4c3cc', eingang:'#66635c', kasse:'#c2b5c2' };
+for (const [typ, farbe] of Object.entries(farben)) BLOCK_DEFS[typ].color = farbe;
+COLORS.splice(0, COLORS.length, '#34465a', '#6f7f69', '#9a7445', '#7d5f77', '#4d7480', '#8c4f3d');
+const zeichneBlock = drawBlock;
+drawBlock = b => zeichneBlock({ ...b, color: farben[b.type] || b.color });
+
+// Leises automatisches Speichern, ohne dass auf dem Handy die Tastatur aufspringt
+let namensHinweis = false;
+autoSave = () => {
+  clearTimeout(autoSaveTimeout);
+  autoSaveTimeout = setTimeout(async () => {
+    const name = document.getElementById('market-name').value.trim();
+    if (!name) {
+      if (!namensHinweis && (blocks.length || shoppingItems.length)) showToast('Gib dem Markt einen Namen, damit gespeichert wird.');
+      namensHinweis = true;
+      return;
+    }
+    try {
+      await window._saveToFirebase(cleanForFirestore({ name, blocks, shoppingItems, nextId, savedAt: new Date().toISOString() }));
+    } catch { showToast('Speichern fehlgeschlagen. Prüfe deine Verbindung.'); }
+  }, 600);
+};
+document.getElementById('market-name').addEventListener('change', () => { updateShoppingUI(); autoSave(); });
+document.getElementById('sp-list').addEventListener('click', () => autoSave());
+
+// Zoom folgt den Fingern
+onTouchMovePinch = e => {
+  if (e.touches.length !== 2) return;
+  e.preventDefault();
+  _touchMoved = true;
+  clearTimeout(pinDragTimeout);
+  const [a, b] = e.touches;
+  const dist = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
+  const mid = { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 };
+  if (lastTouchDist) {
+    const alt = getCanvasPos(lastTouchMid.x, lastTouchMid.y);
+    const rect = canvas.getBoundingClientRect();
+    canvasScale = Math.max(0.5, Math.min(2.5, canvasScale * dist / lastTouchDist));
+    canvasOffsetX = mid.x - rect.left - alt.x * canvasScale;
+    canvasOffsetY = mid.y - rect.top - alt.y * canvasScale;
+    render();
+  }
+  lastTouchDist = dist;
+  lastTouchMid = mid;
+};
+
+// Wischen ist kein Antippen
+let start = null;
+document.addEventListener('touchstart', e => { start = e.touches[0]; }, { capture:true, passive:true });
+document.addEventListener('touchmove', e => {
+  const t = e.touches[0];
+  if (start && Math.hypot(t.clientX - start.clientX, t.clientY - start.clientY) > 10) {
+    _touchMoved = true;
+    if (!pinDragActive) clearTimeout(pinDragTimeout);
+  }
+}, { capture:true, passive:true });
+
+document.addEventListener('touchend', e => {
+  if (e.touches.length < 2) { lastTouchDist = null; lastTouchMid = null; }
+  if (e.target !== canvas) return;
+  // Verhindert, dass ein Tipp zusätzlich als Mausklick zählt
+  if (e.cancelable) e.preventDefault();
+  document.getElementById('mobile-dropdown').classList.remove('show');
+  if (pinDragActive || (_touchDragBlock && _touchMoved) || (!_touchMoved && hitTestPin(_touchStartX, _touchStartY))) autoSave();
+}, { capture:true, passive:false });
+
+// "Karte leeren" leert auch die Einkaufsliste und speichert
+window.confirmClear = () => {
+  document.getElementById('modal-title').textContent = 'Karte leeren?';
+  document.getElementById('modal-text').textContent = 'Alle Blöcke und Produkte werden entfernt.';
+  document.getElementById('modal-confirm-btn').onclick = () => {
+    blocks = []; shoppingItems = []; selectedBlock = null; placingItem = null;
+    updateShoppingUI(); render(); closeModal(); autoSave();
+  };
+  document.getElementById('modal').classList.add('show');
+};
+</script>
+</body>  
+</html>  
+
 </script>  
 </body>  
 </html>  
