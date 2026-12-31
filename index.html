@@ -28,7 +28,7 @@ main {
 }
 @media (max-width:640px) { main { grid-template-columns:1fr; gap:56px; max-width:340px; } }
 
-/* Login */
+/* Login und Registrierung */
 h2 { font-size:22px; margin-bottom:20px; }
 label { display:block; font-size:14px; color:var(--stone); }
 input {
@@ -37,6 +37,7 @@ input {
   border:0; border-bottom:1px solid var(--stone); border-radius:0;
 }
 input:focus { outline:0; border-bottom:2px solid var(--ai); }
+fieldset { border:0; min-width:0; }
 button {
   font:inherit; cursor:pointer; padding:11px 28px; border-radius:2px;
   border:1px solid var(--sumi); background:var(--sumi); color:var(--paper);
@@ -45,6 +46,7 @@ button:disabled { opacity:.5; cursor:wait; }
 button.quiet { background:transparent; color:var(--sumi); }
 button:focus-visible, .noren:focus-visible { outline:2px solid var(--ai); outline-offset:5px; }
 #error { min-height:24px; margin-bottom:8px; font-size:14px; color:#8c3b2e; }
+#toggle { display:block; margin-top:12px; }
 
 /* Noren: Ladenvorhang als Eingang zum Marktplaner */
 .noren { display:block; text-decoration:none; color:var(--paper); text-align:center; }
@@ -98,13 +100,23 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
 <main>
   <section aria-live="polite">
     <form id="login" method="post">
-      <h2>Anmelden</h2>
+      <h2 id="form-titel">Anmelden</h2>
+      <fieldset class="neu" hidden disabled>
+        <label for="username">Dein Name</label>
+        <input id="username" autocomplete="nickname" maxlength="30" required>
+      </fieldset>
       <label for="email">E-Mail</label>
       <input id="email" type="email" autocomplete="email" required>
       <label for="password">Passwort</label>
       <input id="password" type="password" autocomplete="current-password" required>
+      <fieldset class="neu" hidden disabled>
+        <label for="password2">Passwort wiederholen (mindestens 8 Zeichen)</label>
+        <input id="password2" type="password" autocomplete="new-password" required>
+        <p style="font-size:13px;margin-bottom:12px">Infos zu deinen Daten: <a href="datenschutz.html">Datenschutz</a></p>
+      </fieldset>
       <p id="error" role="alert"></p>
       <button id="submit" type="submit" disabled>Einloggen</button>
+      <button id="toggle" type="button" class="quiet">Neu hier? Konto erstellen</button>
       <p><button id="reset" type="button" style="background:none;border:0;padding:12px 0;color:inherit;text-decoration:underline;font-size:14px">Passwort vergessen?</button></p>
     </form>
 
@@ -264,7 +276,7 @@ document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click'
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getFirestore, doc, getDoc, setDoc, collection, getCountFromServer, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const auth = getAuth(initializeApp({
   apiKey: "AIzaSyCTSYRwq9G9inKW-bEnLC90I19J4oTTkp8",
@@ -288,6 +300,19 @@ window.likes = {
 
 const $ = id => document.getElementById(id);
 const form = $('login');
+let neu = false;
+
+// Zwischen Anmelden und Registrieren umschalten
+function setModus(an) {
+  neu = an;
+  document.querySelectorAll('.neu').forEach(f => { f.hidden = !an; f.disabled = !an; });
+  $('form-titel').textContent = an ? 'Konto erstellen' : 'Anmelden';
+  $('submit').textContent = an ? 'Konto erstellen' : 'Einloggen';
+  $('toggle').textContent = an ? 'Zurück zur Anmeldung' : 'Neu hier? Konto erstellen';
+  $('password').autocomplete = an ? 'new-password' : 'current-password';
+  $('reset').hidden = an;
+  $('error').textContent = '';
+}
 
 onAuthStateChanged(auth, user => {
   form.hidden = !!user;
@@ -299,20 +324,43 @@ onAuthStateChanged(auth, user => {
   }
 });
 
+$('toggle').addEventListener('click', () => setModus(!neu));
+
 form.addEventListener('submit', async event => {
   event.preventDefault();
+  // Werte vorher merken, weil das Formular nach der Anmeldung geleert wird
+  const email = $('email').value.trim(), passwort = $('password').value, name = $('username').value.trim();
   $('error').textContent = '';
+  if (neu && (!name || passwort.length < 8 || passwort !== $('password2').value)) {
+    $('error').textContent = !name ? 'Bitte gib einen Namen ein.'
+      : passwort.length < 8 ? 'Das Passwort braucht mindestens 8 Zeichen.'
+      : 'Die Passwörter stimmen nicht überein.';
+    return;
+  }
   $('submit').disabled = true;
   try {
-    await signInWithEmailAndPassword(auth, $('email').value.trim(), $('password').value);
+    if (neu) {
+      const { user } = await createUserWithEmailAndPassword(auth, email, passwort);
+      setModus(false);
+      try {
+        await updateProfile(user, { displayName: name });
+        $('greeting').textContent = `Hi, ${name}`;
+      } catch { console.warn('Name konnte nicht gespeichert werden.'); }
+    } else {
+      await signInWithEmailAndPassword(auth, email, passwort);
+    }
   } catch (e) {
     const messages = {
       'auth/invalid-credential': 'E-Mail oder Passwort ist falsch.',
       'auth/invalid-email': 'Diese E-Mail-Adresse ist ungültig.',
+      'auth/email-already-in-use': 'Zu dieser E-Mail gibt es schon ein Konto.',
+      'auth/weak-password': 'Das Passwort ist zu schwach.',
+      'auth/password-does-not-meet-requirements': 'Das Passwort erfüllt die Anforderungen nicht.',
+      'auth/admin-restricted-operation': 'Die Registrierung ist zurzeit deaktiviert.',
       'auth/too-many-requests': 'Zu viele Versuche. Bitte warte kurz.',
       'auth/network-request-failed': 'Keine Verbindung. Bitte prüfe dein Internet.'
     };
-    $('error').textContent = messages[e.code] || 'Anmeldung fehlgeschlagen. Bitte versuche es erneut.';
+    $('error').textContent = messages[e.code] || 'Das hat nicht geklappt. Bitte versuche es erneut.';
   }
   $('submit').disabled = false;
 });
@@ -333,4 +381,3 @@ $('logout').addEventListener('click', () => signOut(auth));
 </script>
 </body>
 </html>
-
