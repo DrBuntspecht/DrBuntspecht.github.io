@@ -80,7 +80,7 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
 
 <header>
   <h1>Dr. Buntspecht</h1>
-  <p>Gude. Schön, dass du da bist.</p>
+  <p>Schön, dass du da bist.</p>
 </header>
 
 <main>
@@ -123,7 +123,7 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
   <div class="grid" id="view-grid"></div>
 </dialog>
 
-<footer>© 2026 Dr. Buntspecht, Mainz am Rhein</footer>
+<footer>© 2026 Dr. Buntspecht, Mainz</footer>
 
 <script>
 const views = {
@@ -197,7 +197,7 @@ onAuthStateChanged(auth, user => {
   $('submit').disabled = false;
   if (user) {
     form.reset();
-    $('greeting').textContent = `Gude, ${user.displayName || user.email.split('@')[0]}`;
+    $('greeting').textContent = `Hi, ${user.displayName || user.email.split('@')[0]}`;
   }
 });
 
