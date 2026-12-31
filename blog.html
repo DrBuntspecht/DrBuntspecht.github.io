@@ -63,6 +63,21 @@ button:focus-visible { outline:2px solid var(--ai); outline-offset:3px; }
 .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
 .row input[type="search"] { flex:1; margin-bottom:0; }
 
+/* Info-Panel */
+.info-panel {
+  flex-basis:100%;
+  padding:14px 16px;
+  background:var(--paper); border:1px solid var(--line); border-radius:2px;
+  font-size:14px;
+}
+.info-panel p { margin-bottom:12px; }
+.alert-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.alert-row label { margin:0; }
+.alert-row select {
+  font:inherit; padding:4px 8px; color:inherit;
+  background:transparent; border:1px solid var(--stone); border-radius:2px;
+}
+
 /* Freunde-Listen */
 .friend-list { list-style:none; display:flex; flex-direction:column; gap:10px; margin-top:12px; }
 .friend-list li {
@@ -106,7 +121,19 @@ footer { text-align:center; font-size:13px; color:var(--stone); margin-top:24px;
     <h1>Blog</h1>
     <div class="nav-links">
       <span id="whoami"></span>
+      <button type="button" id="info-btn" class="quiet small" aria-expanded="false" aria-controls="info-panel">ⓘ Info</button>
       <a class="back" href="index.html">← Startseite</a>
+    </div>
+    <div id="info-panel" class="info-panel" hidden>
+      <p>Hier ist sie also, die nächste SocialMedia-Variante, nach der niemand gefragt hat. Vorteile sind: Hier bleibt alles im kleinen Raum - keine Werbung - keine Sicherheitslücken (hoffentlich).</p>
+      <div class="alert-row">
+        <label for="friend-alert">Freunde-Alert</label>
+        <select id="friend-alert">
+          <option value="nein">Nein</option>
+          <option value="ja">Ja</option>
+        </select>
+        <span id="alert-status" class="badge" role="status"></span>
+      </div>
     </div>
   </header>
 
@@ -188,6 +215,8 @@ const db = getFirestore(app);
 const $ = id => document.getElementById(id);
 const pawnSvg = '<svg viewBox="0 0 24 30" aria-hidden="true"><circle cx="12" cy="6.5" r="4.5"/><path d="M7 12h10v2.5h-2.5c0 4 1.5 7 3.5 8.5H6c2-1.5 3.5-4.5 3.5-8.5H7zM4 24h16v4H4z"/></svg>';
 
+const FEED_LIMIT = 25;
+
 const pairId = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
 const formatDate = ts => ts?.toDate ? ts.toDate().toLocaleString('de-DE', { dateStyle:'medium', timeStyle:'short' }) : '';
 
@@ -195,6 +224,36 @@ let me = null;
 let myName = '';
 let friendIds = [];
 let allRelations = new Map();
+
+// --- Info-Button & Freunde-Alert ---
+$('info-btn').addEventListener('click', () => {
+  const panel = $('info-panel');
+  panel.hidden = !panel.hidden;
+  $('info-btn').setAttribute('aria-expanded', String(!panel.hidden));
+});
+
+async function loadAlertSetting() {
+  try {
+    const s = await getDoc(doc(db, 'users', me.uid));
+    $('friend-alert').value = (s.exists() && s.data().friendAlert === true) ? 'ja' : 'nein';
+  } catch (e) {
+    console.warn('Freunde-Alert konnte nicht geladen werden:', e);
+  }
+}
+
+$('friend-alert').addEventListener('change', async e => {
+  const st = $('alert-status');
+  if (!me) return;
+  st.textContent = 'Speichere …';
+  try {
+    await setDoc(doc(db, 'users', me.uid), {
+      friendAlert: e.target.value === 'ja'
+    }, { merge: true });
+    st.textContent = 'Gespeichert';
+  } catch (err) {
+    st.textContent = 'Fehler: ' + err.message;
+  }
+});
 
 onAuthStateChanged(auth, async user => {
   if (!user) {
@@ -218,6 +277,7 @@ onAuthStateChanged(auth, async user => {
     console.warn('Profil konnte nicht gespeichert werden:', e);
   }
 
+  loadAlertSetting();
   await refreshAll();
 });
 
@@ -445,11 +505,12 @@ $('post-form').addEventListener('submit', async e => {
   btn.disabled = false;
 });
 
-// --- 4. Feed laden (eigene Beiträge + Freunde) ---
+// --- 4. Feed laden (eigene Beiträge + Freunde, max. 25) ---
 async function loadFeed() {
   const feed = $('feed');
   const status = $('feed-status');
   feed.replaceChildren();
+  status.classList.remove('err');
   status.textContent = 'Beiträge werden geladen …';
 
   try {
@@ -458,7 +519,7 @@ async function loadFeed() {
       collection(db, 'posts'),
       where('authorId', 'in', visibleIds),
       orderBy('createdAt', 'desc'),
-      limit(40)
+      limit(FEED_LIMIT)
     );
     const snap = await getDocs(q);
     if (snap.empty) {
