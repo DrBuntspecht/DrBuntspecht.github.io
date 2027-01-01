@@ -115,6 +115,16 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
 .share svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; }
 .share:hover { color:var(--ai); background:var(--washi); }
 .shared { outline:2px solid var(--oak); outline-offset:6px; }
+/* Profile */
+.avatar { width:72px; height:72px; border-radius:50%; object-fit:cover; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--ai); color:var(--paper); font-size:26px; }
+.avatar.small { width:36px; height:36px; font-size:15px; }
+.people { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:24px; }
+.people button { display:flex; align-items:center; gap:8px; padding:5px 14px 5px 5px; border-radius:99px; background:transparent; color:var(--sumi); border-color:var(--line); }
+.people button[aria-pressed="true"] { border-color:var(--ai); box-shadow:0 0 0 1px var(--ai); }
+.who { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:20px; }
+#avatar-input { position:absolute; opacity:0; width:1px; height:1px; }
+.upload { color:var(--ai); text-decoration:underline; cursor:pointer; font-size:14px; }
+#avatar-input:focus-visible + .upload { outline:2px solid var(--ai); }
 </style>
 </head>
 <body>
@@ -145,12 +155,13 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
       <p id="error" role="alert"></p>
       <button id="submit" type="submit" disabled>Einloggen</button>
       <button id="toggle" type="button" class="quiet">Neu hier? Konto erstellen</button>
-      <p><button id="reset" type="button" style="background:none;border:0;padding:12px 0;color:inherit;text-decoration:underline;font-size:14px">Passwort vergessen?</button></p>
+      <p><button id="forgot" type="button" style="background:none;border:0;padding:12px 0;color:inherit;text-decoration:underline;font-size:14px">Passwort vergessen?</button></p>
     </form>
 
     <div id="account" hidden>
       <h2 id="greeting"></h2>
       <p style="margin-bottom:24px">Du bist angemeldet.</p>
+      <button id="profile-btn" type="button" style="width:100%;margin-bottom:12px">Profile &amp; Freunde</button>
       <button id="logout" type="button" class="quiet">Ausloggen</button>
     </div>
   </section>
@@ -195,6 +206,24 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
     <button type="submit">Nachricht senden</button>
     <p id="c-status" role="status" style="font-size:13px;margin-top:10px"></p>
   </form>
+</dialog>
+
+<dialog id="profile" aria-labelledby="p-name">
+  <div class="head">
+    <h2>Profile</h2>
+    <form method="dialog"><button class="close-btn" aria-label="Schließen">×</button></form>
+  </div>
+  <div class="people" id="people"></div>
+  <div class="who">
+    <span id="p-avatar"></span>
+    <div>
+      <h2 id="p-name" style="margin:0"></h2>
+      <span id="p-own"><input id="avatar-input" type="file" accept="image/*"><label class="upload" for="avatar-input">Profilbild ändern</label></span>
+    </div>
+  </div>
+  <p id="p-status" role="status"></p>
+  <div class="grid" id="p-posts"></div>
+  <p style="margin-top:24px;font-size:14px"><a href="blog.html">Freunde suchen und Beiträge erstellen im Blog →</a></p>
 </dialog>
 
 <footer>© 2026 Dr. Buntspecht, Mainz<br><small><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></small></footer>
@@ -364,7 +393,7 @@ document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click'
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, doc, getDoc, setDoc, collection, getCountFromServer, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, collection, getCountFromServer, serverTimestamp, getDocs, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const auth = getAuth(initializeApp({
@@ -398,7 +427,7 @@ function setModus(an) {
   $('submit').textContent = an ? 'Konto erstellen' : 'Einloggen';
   $('toggle').textContent = an ? 'Zurück zur Anmeldung' : 'Neu hier? Konto erstellen';
   $('password').autocomplete = an ? 'new-password' : 'current-password';
-  $('reset').hidden = an;
+  $('forgot').hidden = an;
   $('error').classList.remove('ok');
   $('error').textContent = '';
 }
@@ -501,7 +530,7 @@ form.addEventListener('submit', async event => {
   $('submit').disabled = false;
 });
 
-$('reset').addEventListener('click', async () => {
+$('forgot').addEventListener('click', async () => {
   const email = $('email').value.trim();
   $('error').classList.remove('ok');
   if (!email) { $('error').textContent = 'Bitte gib zuerst deine E-Mail-Adresse ein.'; return; }
@@ -514,6 +543,102 @@ $('reset').addEventListener('click', async () => {
     $('error').textContent = 'Die E-Mail konnte nicht gesendet werden.';
   }
 });
+
+// --- Profile ---
+function avatar(person, small) {
+  const ok = person.avatar?.startsWith('data:image/');
+  const el = document.createElement(ok ? 'img' : 'span');
+  el.className = small ? 'avatar small' : 'avatar';
+  if (ok) { el.src = person.avatar; el.alt = ''; }
+  else el.textContent = (person.name || '?').charAt(0).toUpperCase();
+  return el;
+}
+
+const readPerson = async uid => {
+  const snap = await getDoc(doc(db, 'users', uid));
+  return { uid, name:'Mitglied', ...snap.data() };
+};
+
+let shown;
+async function showProfile(person) {
+  shown = person.uid;
+  $('p-name').textContent = person.name;
+  $('p-avatar').replaceChildren(avatar(person));
+  $('p-own').hidden = person.uid !== auth.currentUser.uid;
+  $('p-posts').replaceChildren();
+  $('p-status').textContent = 'Beiträge werden geladen …';
+  [...$('people').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.uid === person.uid));
+  try {
+    const snap = await getDocs(query(collection(db, 'posts'), where('authorId', '==', person.uid), orderBy('createdAt', 'desc'), limit(24)));
+    if (shown !== person.uid) return;
+    $('p-status').textContent = snap.empty ? 'Noch keine Beiträge.' : '';
+    $('p-posts').replaceChildren(...snap.docs.map(d => {
+      const data = d.data();
+      const figure = document.createElement('figure');
+      const link = document.createElement('a');
+      link.href = `blog.html#post=${d.id}`;
+      link.title = 'Beitrag öffnen, liken und kommentieren';
+      const img = document.createElement('img');
+      img.src = data.imageData || '';
+      img.alt = data.caption || `Beitrag von ${person.name}`;
+      link.append(img);
+      const caption = document.createElement('figcaption');
+      caption.textContent = data.caption || '';
+      figure.append(link, caption);
+      return figure;
+    }));
+  } catch {
+    if (shown === person.uid) $('p-status').textContent = 'Die Beiträge konnten nicht geladen werden.';
+  }
+}
+
+async function openProfiles() {
+  const me = auth.currentUser.uid;
+  $('people').replaceChildren();
+  $('p-posts').replaceChildren();
+  $('p-name').textContent = '';
+  $('p-avatar').replaceChildren();
+  $('p-status').textContent = 'Profile werden geladen …';
+  $('profile').showModal();
+  try {
+    const snap = await getDocs(query(collection(db, 'friendships'), where('users', 'array-contains', me)));
+    const ids = snap.docs.map(d => d.data()).filter(f => f.status === 'accepted').map(f => f.users.find(u => u !== me));
+    const persons = await Promise.all([me, ...ids].map(readPerson));
+    $('people').replaceChildren(...persons.map(person => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.uid = person.uid;
+      const label = document.createElement('span');
+      label.textContent = person.uid === me ? 'Ich' : person.name;
+      b.append(avatar(person, true), label);
+      b.onclick = () => showProfile(person);
+      return b;
+    }));
+    await showProfile(persons[0]);
+  } catch {
+    $('p-status').textContent = 'Die Profile konnten nicht geladen werden.';
+  }
+}
+$('profile-btn').addEventListener('click', openProfiles);
+
+// Profilbild quadratisch zuschneiden, verkleinern und im eigenen Profil speichern
+$('avatar-input').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  $('p-status').textContent = 'Profilbild wird gespeichert …';
+  try {
+    const bitmap = await createImageBitmap(file);
+    const side = Math.min(bitmap.width, bitmap.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 192;
+    canvas.getContext('2d').drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 192, 192);
+    await setDoc(doc(db, 'users', auth.currentUser.uid), { avatar: canvas.toDataURL('image/jpeg', .8), updatedAt: serverTimestamp() }, { merge:true });
+    await openProfilesRefresh();
+  } catch {
+    $('p-status').textContent = 'Das Bild konnte nicht gespeichert werden. Nimm am besten ein JPG oder PNG.';
+  }
+  e.target.value = '';
+});
+const openProfilesRefresh = async () => { $('profile').close(); await openProfiles(); };
 
 $('logout').addEventListener('click', () => signOut(auth));
 </script>
