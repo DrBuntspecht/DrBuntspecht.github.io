@@ -801,5 +801,67 @@ async function createCommentsSection(postId) {
   return box;
 }
 </script>
+  <!-- Vogel-Feier: in blog.html direkt vor </body> einfügen -->
+<style>
+.feier { position:fixed; inset:0; z-index:9999; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; text-align:center; cursor:pointer; color:#fff8e6; background:rgba(20,18,14,.86); animation:feierEin .5s ease both, feierAus .6s ease 6.4s forwards; }
+.feier::before { content:""; position:absolute; top:50%; left:50%; width:220vmax; height:220vmax; margin:-110vmax; background:repeating-conic-gradient(rgba(255,214,120,.2) 0 8deg, transparent 8deg 20deg); -webkit-mask:radial-gradient(circle, #000, transparent 45%); mask:radial-gradient(circle, #000, transparent 45%); animation:strahlen 18s linear infinite; }
+.feier > * { position:relative; }
+.feier svg { width:min(62vw, 280px); filter:drop-shadow(0 0 24px #ffd66e) drop-shadow(0 0 60px #ffb938); animation:vogelEin 1.1s cubic-bezier(.2,1.5,.4,1) both, schweben 2s ease-in-out 1.1s infinite alternate; }
+.feier .fluegel { transform-box:fill-box; transform-origin:80% 90%; animation:flattern .35s ease-in-out infinite alternate; }
+.feier h2 { margin:0; font-size:clamp(30px, 9vw, 52px); text-shadow:0 0 18px #ffc34d; }
+.feier i { position:absolute; top:-20px; width:9px; height:15px; }
+@keyframes feierEin { from { opacity:0; } }
+@keyframes feierAus { to { opacity:0; } }
+@keyframes strahlen { to { transform:rotate(360deg); } }
+@keyframes vogelEin { from { transform:scale(0) rotate(-40deg); } }
+@keyframes schweben { to { transform:translateY(-14px); } }
+@keyframes flattern { from { transform:rotate(-14deg); } to { transform:rotate(22deg); } }
+@media (prefers-reduced-motion:reduce) { .feier::before, .feier svg, .feier .fluegel { animation:none; } }
+</style>
+<script>
+(() => {
+  function feiern(name) {
+    let h = 0;
+    for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360; // gleiche Farbe wie auf der Sammelkarte
+    const farbe = `hsl(${h}, 55%, 55%)`;
+    const box = document.createElement('div');
+    box.className = 'feier';
+    box.setAttribute('role', 'alert');
+    box.innerHTML = `
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 15c3-5 8-7 13-6l3-2-1.5 3.5c0 4-3.5 7.5-9.5 7.5-2 0-3.8-.8-5-3z" fill="${farbe}"/>
+        <path class="fluegel" d="M13 13C11 8 7 6 5 5c0 5 2 9 7 10z" fill="${farbe}" stroke="#fff8e6" stroke-width=".5"/>
+        <circle cx="16.5" cy="11" r=".8" fill="#1e1e1c"/>
+      </svg>
+      <p>Dein Vogel zum neuen Beitrag</p>
+      <h2></h2>
+      <p style="font-size:13px;opacity:.7">Tippen zum Schließen</p>`;
+    box.querySelector('h2').textContent = name;
+    document.body.append(box);
+    const ende = setTimeout(() => box.remove(), 7000);
+    box.onclick = () => { clearTimeout(ende); box.remove(); };
+
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const farben = ['#ffd66e', '#b83b2a', '#f6f4ef', '#7c9ab8', '#8fae7e'];
+    for (let i = 0; i < 120; i++) {
+      const k = document.createElement('i');
+      k.style.left = `${Math.random() * 100}%`;
+      k.style.background = farben[i % farben.length];
+      box.append(k);
+      k.animate(
+        [{ transform:'translate(0, 0) rotate(0)' },
+         { transform:`translate(${Math.random() * 200 - 100}px, 110vh) rotate(${Math.random() * 1440}deg)` }],
+        { duration:2500 + Math.random() * 2500, delay:Math.random() * 2000, fill:'forwards', easing:'ease-in' });
+    }
+  }
+
+  // Startet, sobald die Erfolgsmeldung nach dem Hochladen erscheint
+  const status = document.getElementById('post-status');
+  new MutationObserver(() => {
+    const treffer = status.textContent.match(/Vogel erhalten: (.+)\.$/);
+    if (treffer) feiern(treffer[1]);
+  }).observe(status, { childList:true });
+})();
+</script>
 </body>
 </html>
