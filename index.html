@@ -1,14 +1,23 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-theme="washi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dr. Buntspecht – Mainz</title>
 <style>
-:root {
+:root, [data-theme="washi"] {
   --washi:#ebe8e1; --paper:#f6f4ef; --sumi:#292927; --stone:#66635c;
-  --oak:#a98760; --ai:#34465a; --line:#cfcac0;
+  --oak:#a98760; --ai:#34465a; --line:#cfcac0; --err:#8c3b2e;
 }
+[data-theme="kozo"] {
+  --washi:#f9f8f5; --paper:#ffffff; --sumi:#232321; --stone:#6e6b64;
+  --oak:#9a7b56; --ai:#2f455c; --line:#dedad2; --err:#8c3b2e;
+}
+[data-theme="sumi"] {
+  --washi:#1c1d1f; --paper:#26282b; --sumi:#e7e4dc; --stone:#9f9a90;
+  --oak:#c29c70; --ai:#7c9ab8; --line:#3d4045; --err:#e07a6c;
+}
+
 * { margin:0; padding:0; box-sizing:border-box; }
 [hidden] { display:none !important; }
 body {
@@ -17,10 +26,60 @@ body {
   gap:56px; padding:48px 24px;
   background:var(--washi); color:var(--sumi);
   font:16px/1.6 "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  transition:background .25s ease, color .25s ease;
+  overflow-x:hidden;
 }
 h1, h2, .noren { font-family:"Hiragino Mincho ProN", "Yu Mincho", "Iowan Old Style", Palatino, Georgia, serif; font-weight:400; }
 h1 { font-size:clamp(32px,7vw,44px); letter-spacing:.04em; text-align:center; }
 header p { color:var(--stone); text-align:center; }
+.user-handle {
+  margin-top:8px;
+  font-size:12px;
+  line-height:1.4;
+  color:var(--ai);
+  letter-spacing:.02em;
+}
+#brand-trigger {
+  cursor:pointer;
+  user-select:none;
+  display:inline-block;
+}
+#brand-trigger:hover { opacity:.82; }
+
+/* Theme-Umschalter oben rechts */
+.theme-switch {
+  position:fixed; top:16px; right:16px; z-index:40;
+  display:inline-flex; gap:4px;
+  background:var(--paper); border:1px solid var(--line);
+  border-radius:99px; padding:3px;
+}
+.theme-switch button {
+  padding:4px 10px; font-size:12px; border:0; border-radius:99px;
+  background:transparent; color:var(--stone);
+}
+.theme-switch button[aria-pressed="true"] {
+  background:var(--sumi); color:var(--paper);
+}
+
+/* Fliegender Buntspecht (Easter Egg) */
+.flying-bird {
+  position:fixed;
+  top:22%;
+  left:-120px;
+  width:92px;
+  height:56px;
+  pointer-events:none;
+  z-index:9999;
+  animation:flyAcross 1.05s cubic-bezier(.35,.05,.65,.95) forwards;
+}
+@keyframes flyAcross {
+  0%   { transform:translateX(0) translateY(10px) rotate(-6deg); opacity:0; }
+  12%  { opacity:1; }
+  35%  { transform:translateX(35vw) translateY(-18px) rotate(4deg); }
+  65%  { transform:translateX(70vw) translateY(8px) rotate(-5deg); }
+  88%  { opacity:1; }
+  100% { transform:translateX(calc(100vw + 180px)) translateY(-12px) rotate(2deg); opacity:0; }
+}
 
 main {
   width:100%; max-width:340px;
@@ -44,7 +103,7 @@ button {
 button:disabled { opacity:.5; cursor:wait; }
 button.quiet { background:transparent; color:var(--sumi); }
 button:focus-visible, .noren:focus-visible { outline:2px solid var(--ai); outline-offset:5px; }
-#error { min-height:24px; margin-bottom:8px; font-size:14px; color:#8c3b2e; }
+#error { min-height:24px; margin-bottom:8px; font-size:14px; color:var(--err); }
 #error.ok { color:var(--ai); }
 #toggle { display:block; margin-top:12px; }
 main > section { text-align:center; }
@@ -77,7 +136,7 @@ dialog {
   margin:auto; width:min(880px, calc(100% - 24px)); max-height:85vh; padding:28px;
   border:1px solid var(--line); border-radius:2px; background:var(--paper); color:var(--sumi);
 }
-dialog::backdrop { background:rgba(41,41,39,.55); }
+dialog::backdrop { background:rgba(0,0,0,.55); }
 .head { display:block; margin-bottom:24px; padding-right:42px; }
 .head p { max-width:65ch; margin-top:8px; }
 .close-btn {
@@ -100,7 +159,7 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
 .pawn.voted { opacity:1; background:var(--ai); border-color:var(--ai); color:var(--paper); }
 .pawn.voted svg { fill:currentColor; }
 #contact { margin-top:32px; padding-top:24px; border-top:1px solid var(--line); max-width:440px; }
-#contact textarea { width:100%; min-height:100px; margin-bottom:18px; padding:8px; font:inherit; background:transparent; border:1px solid var(--stone); }
+#contact textarea { width:100%; min-height:100px; margin-bottom:18px; padding:8px; font:inherit; color:inherit; background:transparent; border:1px solid var(--stone); }
 #contact .honey { display:none; }
 .tools { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; }
 .tools .pawn { margin-top:0; }
@@ -108,23 +167,54 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
 .share svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; }
 .share:hover { color:var(--ai); background:var(--washi); }
 .shared { outline:2px solid var(--oak); outline-offset:6px; }
-/* Profile */
+
+/* Profile & Vogel-Sammlung */
 .avatar { width:72px; height:72px; border-radius:50%; object-fit:cover; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--ai); color:var(--paper); font-size:26px; }
 .avatar.small { width:36px; height:36px; font-size:15px; }
 .people { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:24px; }
 .people button { display:flex; align-items:center; gap:8px; padding:5px 14px 5px 5px; border-radius:99px; background:transparent; color:var(--sumi); border-color:var(--line); }
 .people button[aria-pressed="true"] { border-color:var(--ai); box-shadow:0 0 0 1px var(--ai); }
-.who { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:20px; }
+.who { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
 #avatar-input { position:absolute; opacity:0; width:1px; height:1px; }
 .upload { color:var(--ai); text-decoration:underline; cursor:pointer; font-size:14px; }
 #avatar-input:focus-visible + .upload { outline:2px solid var(--ai); }
+
+.bird-section {
+  margin:14px 0 24px;
+  padding:14px 16px;
+  border:1px solid var(--line);
+  border-radius:2px;
+  background:var(--washi);
+}
+.bird-section h3 {
+  font-family:"Hiragino Mincho ProN", "Yu Mincho", "Iowan Old Style", Palatino, Georgia, serif;
+  font-weight:400; font-size:16px; margin-bottom:10px;
+}
+.bird-grid {
+  display:flex; flex-wrap:wrap; gap:8px;
+}
+.bird-badge {
+  display:inline-flex; align-items:center; gap:6px;
+  padding:4px 10px; border-radius:99px;
+  border:1px solid var(--line); background:var(--paper);
+  font-size:12px; color:var(--sumi);
+}
+.bird-badge svg { width:16px; height:16px; flex-shrink:0; }
+.bird-empty { font-size:13px; color:var(--stone); }
 </style>
 </head>
 <body>
 
+<div class="theme-switch" role="group" aria-label="Papier- und Tinten-Design">
+  <button type="button" data-theme-set="washi" aria-pressed="true">Washi</button>
+  <button type="button" data-theme-set="kozo" aria-pressed="false">Kozo</button>
+  <button type="button" data-theme-set="sumi" aria-pressed="false">Sumi</button>
+</div>
+
 <header>
-  <h1>Dr. Buntspecht</h1>
+  <h1><span id="brand-trigger" title="Tipp mal drauf">Dr. Buntspecht</span></h1>
   <p>Schön, dass du da bist.</p>
+  <p id="header-user" class="user-handle" hidden></p>
 </header>
 
 <main>
@@ -213,6 +303,10 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
       <span id="p-own"><input id="avatar-input" type="file" accept="image/*"><label class="upload" for="avatar-input">Profilbild ändern</label></span>
     </div>
   </div>
+  <div class="bird-section">
+    <h3>Gesammelte Vögel (<span id="p-bird-count">0</span>)</h3>
+    <div id="p-birds" class="bird-grid"></div>
+  </div>
   <p id="p-status" role="status"></p>
   <div class="grid" id="p-posts"></div>
   <p style="margin-top:24px;font-size:14px"><a href="blog.html">Freunde suchen und Beiträge erstellen im Blog →</a></p>
@@ -221,6 +315,43 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
 <footer>© 2026 Dr. Buntspecht, Mainz<br><small><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></small></footer>
 
 <script>
+// --- Theme-Umschalter (Washi / Kozo / Sumi-Nacht) ---
+const savedTheme = localStorage.getItem('buntspecht-theme') || 'washi';
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem('buntspecht-theme', t);
+  document.querySelectorAll('[data-theme-set]').forEach(btn => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.themeSet === t));
+  });
+}
+applyTheme(savedTheme);
+document.querySelectorAll('[data-theme-set]').forEach(btn => {
+  btn.addEventListener('click', () => applyTheme(btn.dataset.themeSet));
+});
+
+// --- Easter Egg: Buntspecht gleitet für 1 Sekunde durch die Website ---
+document.getElementById('brand-trigger').addEventListener('click', () => {
+  const existing = document.querySelector('.flying-bird');
+  if (existing) existing.remove();
+
+  const bird = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  bird.setAttribute('viewBox', '0 0 100 60');
+  bird.setAttribute('class', 'flying-bird');
+  bird.setAttribute('aria-hidden', 'true');
+  bird.innerHTML = `
+    <path d="M8 34 L28 28 L52 24 L74 26 L94 28 L76 33 L54 36 L26 38 Z" fill="#292927"/>
+    <path d="M36 27 Q48 6 70 14 Q56 20 48 28 Z" fill="#292927"/>
+    <path d="M40 24 Q50 14 62 17" stroke="#f6f4ef" stroke-width="2.2" fill="none" stroke-dasharray="4 3"/>
+    <circle cx="71" cy="23" r="6" fill="#292927"/>
+    <path d="M68 20 Q71 16 74 20" fill="#b83b2a"/>
+    <circle cx="73" cy="22" r="1.4" fill="#f6f4ef"/>
+    <path d="M18 35 L32 34 L26 42 Z" fill="#b83b2a"/>
+    <path d="M77 25 L96 27 L77 29 Z" fill="#66635c"/>
+  `;
+  document.body.append(bird);
+  setTimeout(() => bird.remove(), 1100);
+});
+
 const views = {
   shop: { title:'Verkaufsshop', folder:'bilder', text:'Hier findest du die zum Verkauf stehenden Schachbretter. Bei Interesse gerne das unten stehende Formular für deine Anfrage nutzen.', note:'Neue Aufträge sind ggf. ebenfalls möglich. Wenn du eine Holzscheibe mit Potenzial besitzt und sie gerne in ein handgefertigtes Schachbrett umwandeln lassen möchtest, nutze einfach das Kontaktformular. Vielen Dank!', caption:'Einzelstück, mit Liebe ausgesucht.' },
   galerie: { title:'Galerie', folder:'bilder/galerie', text:'Eindrücke und Lieblingsmomente.', caption:'Ein Augenblick, festgehalten.' },
@@ -228,7 +359,6 @@ const views = {
   blog: { title:'Blog', folder:'bilder/blog', text:'Exklusive Einblicke für angemeldete Mitglieder.', caption:'Aus dem Blog.', membersOnly:true }
 };
 
-// Repository aus der Adresse ableiten (GitHub Pages)
 const host = location.hostname;
 const owner = host.endsWith('.github.io') ? host.split('.')[0] : 'DrBuntspecht';
 const firstPart = location.pathname.split('/')[1];
@@ -303,7 +433,6 @@ async function openView(key) {
   }
 }
 
-// Daumen hoch in Bauernform: pro Konto und Bild nur einmal
 const pawnSvg = '<svg viewBox="0 0 24 30" aria-hidden="true"><circle cx="12" cy="6.5" r="4.5"/><path d="M7 12h10v2.5h-2.5c0 4 1.5 7 3.5 8.5H6c2-1.5 3.5-4.5 3.5-8.5H7zM4 24h16v4H4z"/></svg>';
 
 function pawnButton(path) {
@@ -328,13 +457,12 @@ function pawnButton(path) {
   window.likes.read(id).then(r => show(r.count, r.voted)).catch(() => { b.title = 'Bewertung gerade nicht verfügbar'; });
   b.addEventListener('click', async () => {
     b.disabled = true;
-    try { await window.likes.add(id); } catch { /* schon bewertet oder offline */ }
+    try { await window.likes.add(id); } catch {}
     window.likes.read(id).then(r => show(r.count, r.voted)).catch(() => { b.disabled = false; });
   });
   return b;
 }
 
-// Teilen: Systemmenü am Handy, sonst direkt WhatsApp
 function shareButton(hash, page) {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'share'; b.title = 'Teilen';
@@ -344,7 +472,7 @@ function shareButton(hash, page) {
     const url = new URL(page, location.href);
     url.hash = hash;
     if (navigator.share) {
-      try { await navigator.share({ title:'Dr. Buntspecht', url:url.href }); } catch { /* abgebrochen */ }
+      try { await navigator.share({ title:'Dr. Buntspecht', url:url.href }); } catch {}
     } else {
       window.open(`https://wa.me/?text=${encodeURIComponent(url.href)}`, '_blank', 'noopener');
     }
@@ -352,7 +480,6 @@ function shareButton(hash, page) {
   return b;
 }
 
-// Geteilten Link öffnen: index.html#bild=galerie/foto.jpg
 window.openShared = async () => {
   const match = location.hash.match(/^#bild=(shop|galerie|hintergrund)\/(.+)$/);
   if (!match) return;
@@ -362,7 +489,6 @@ window.openShared = async () => {
   if (figure) { figure.classList.add('shared'); figure.scrollIntoView({ block:'center' }); }
 };
 
-// Nachricht versenden, ohne die Seite zu verlassen
 byId('contact').addEventListener('submit', async event => {
   event.preventDefault();
   const form = event.target, button = form.querySelector('button'), status = byId('c-status');
@@ -449,12 +575,11 @@ async function syncUserProfile(user, explicitName) {
       nameLower: handle.toLowerCase(),
       updatedAt: serverTimestamp()
     }, { merge: true });
-  } catch { /* Profil-Sync blockiert die Anzeige nicht */ }
+  } catch {}
 }
 
 let geteiltGeoeffnet = false;
 onAuthStateChanged(auth, user => {
-  // Nach der Anmeldung zurück zum geteilten Blogbeitrag
   const ziel = sessionStorage.getItem('ziel');
   if (user && /^#post=[\w-]+$/.test(ziel || '')) {
     sessionStorage.removeItem('ziel');
@@ -536,7 +661,22 @@ $('forgot').addEventListener('click', async () => {
   }
 });
 
-// --- Profile ---
+// --- Profile & Vogel-Sammlung ---
+const birdColor = name => {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+  return `hsl(${h}, 32%, 44%)`;
+};
+
+function birdBadge(name) {
+  const el = document.createElement('span');
+  el.className = 'bird-badge';
+  const color = birdColor(name);
+  el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15c3-5 8-7 13-6l3-2-1.5 3.5c0 4-3.5 7.5-9.5 7.5-2 0-3.8-.8-5-3z" fill="${color}"/><path d="M8 12c2-2 5-3 7-2" stroke="var(--paper)" stroke-width="1.2" fill="none"/></svg>`;
+  el.append(document.createTextNode(name));
+  return el;
+}
+
 function avatar(person, small) {
   const ok = person.avatar?.startsWith('data:image/');
   const el = document.createElement(ok ? 'img' : 'span');
@@ -548,7 +688,7 @@ function avatar(person, small) {
 
 const readPerson = async uid => {
   const snap = await getDoc(doc(db, 'users', uid));
-  return { uid, name:'Mitglied', ...snap.data() };
+  return { uid, name:'Mitglied', birds:[], ...snap.data() };
 };
 
 let shown;
@@ -557,6 +697,22 @@ async function showProfile(person) {
   $('p-name').textContent = person.name;
   $('p-avatar').replaceChildren(avatar(person));
   $('p-own').hidden = person.uid !== auth.currentUser.uid;
+
+  // Gesammelte Vögel alphabetisch anzeigen
+  const sortedBirds = [...(Array.isArray(person.birds) ? person.birds : [])]
+    .sort((a, b) => a.localeCompare(b, 'de'));
+  $('p-bird-count').textContent = sortedBirds.length;
+  const birdsBox = $('p-birds');
+  birdsBox.replaceChildren();
+  if (!sortedBirds.length) {
+    const empty = document.createElement('span');
+    empty.className = 'bird-empty';
+    empty.textContent = 'Noch keine Vögel gesammelt – poste im Blog, um einen zu erhalten.';
+    birdsBox.append(empty);
+  } else {
+    sortedBirds.forEach(bird => birdsBox.append(birdBadge(bird)));
+  }
+
   $('p-posts').replaceChildren();
   $('p-status').textContent = 'Beiträge werden geladen …';
   [...$('people').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.uid === person.uid));
@@ -590,6 +746,8 @@ async function openProfiles() {
   $('p-posts').replaceChildren();
   $('p-name').textContent = '';
   $('p-avatar').replaceChildren();
+  $('p-birds').replaceChildren();
+  $('p-bird-count').textContent = '0';
   $('p-status').textContent = 'Profile werden geladen …';
   $('profile').showModal();
   try {
@@ -612,7 +770,6 @@ async function openProfiles() {
 }
 $('profile-btn').addEventListener('click', openProfiles);
 
-// Profilbild quadratisch zuschneiden, verkleinern und im eigenen Profil speichern
 $('avatar-input').addEventListener('change', async e => {
   const file = e.target.files[0];
   if (!file) return;
