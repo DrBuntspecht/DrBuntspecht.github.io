@@ -4,14 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blog – Dr. Buntspecht</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ebe8e1'/%3E%3Cpath d='M12 38 L28 32 L44 28 L58 32 L43 37 L28 42 Z' fill='%23292927'/%3E%3Cpath d='M25 33 Q36 13 48 22 Q39 27 33 34 Z' fill='%23292927'/%3E%3Cpath d='M28 29 Q36 19 43 23' stroke='%23f6f4ef' stroke-width='2.4' fill='none' stroke-dasharray='4 3'/%3E%3Ccircle cx='44' cy='27' r='6.5' fill='%23292927'/%3E%3Cpath d='M41 23 Q44 18 47 23' fill='%23b83b2a'/%3E%3Ccircle cx='46' cy='26' r='1.6' fill='%23f6f4ef'/%3E%3C/svg%3E">
 <style>
 :root, [data-theme="washi"] {
   --washi:#ebe8e1; --paper:#f6f4ef; --sumi:#292927; --stone:#66635c;
   --oak:#a98760; --ai:#34465a; --line:#cfcac0; --err:#8c3b2e;
-}
-[data-theme="kozo"] {
-  --washi:#f9f8f5; --paper:#ffffff; --sumi:#232321; --stone:#6e6b64;
-  --oak:#9a7b56; --ai:#2f455c; --line:#dedad2; --err:#8c3b2e;
 }
 [data-theme="sumi"] {
   --washi:#1c1d1f; --paper:#26282b; --sumi:#e7e4dc; --stone:#9f9a90;
@@ -42,7 +39,7 @@ a.back { color:var(--sumi); text-decoration:none; border-bottom:1px solid var(--
   border-radius:99px; padding:2px;
 }
 .theme-switch button {
-  padding:3px 9px; font-size:11px; border:0; border-radius:99px;
+  padding:3px 10px; font-size:11px; border:0; border-radius:99px;
   background:transparent; color:var(--stone);
 }
 .theme-switch button[aria-pressed="true"] {
@@ -154,10 +151,9 @@ footer { text-align:center; font-size:13px; color:var(--stone); margin-top:24px;
   <header>
     <h1>Blog</h1>
     <div class="nav-links">
-      <div class="theme-switch" role="group" aria-label="Papier- und Tinten-Design">
-        <button type="button" data-theme-set="washi" aria-pressed="true">Washi</button>
-        <button type="button" data-theme-set="kozo" aria-pressed="false">Kozo</button>
-        <button type="button" data-theme-set="sumi" aria-pressed="false">Sumi</button>
+      <div class="theme-switch" role="group" aria-label="Farbschema">
+        <button type="button" data-theme-set="washi" aria-pressed="true">Hell</button>
+        <button type="button" data-theme-set="sumi" aria-pressed="false">Dunkel</button>
       </div>
       <span id="whoami"></span>
       <button type="button" id="info-btn" class="info-btn" aria-expanded="false" aria-controls="info-panel">Info</button>
@@ -235,13 +231,15 @@ import {
   serverTimestamp, limit, startAfter, arrayUnion
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-// --- Theme-Umschalter (Washi / Kozo / Sumi-Nacht) ---
-const savedTheme = localStorage.getItem('buntspecht-theme') || 'washi';
+// --- Farbschema-Umschalter (Hell / Dunkel) ---
+const rawTheme = localStorage.getItem('buntspecht-theme');
+const savedTheme = rawTheme === 'sumi' ? 'sumi' : 'washi';
 function applyTheme(t) {
-  document.documentElement.dataset.theme = t;
-  localStorage.setItem('buntspecht-theme', t);
+  const mode = t === 'sumi' ? 'sumi' : 'washi';
+  document.documentElement.dataset.theme = mode;
+  localStorage.setItem('buntspecht-theme', mode);
   document.querySelectorAll('[data-theme-set]').forEach(btn => {
-    btn.setAttribute('aria-pressed', String(btn.dataset.themeSet === t));
+    btn.setAttribute('aria-pressed', String(btn.dataset.themeSet === mode));
   });
 }
 applyTheme(savedTheme);
