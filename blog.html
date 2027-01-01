@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blog – Dr. Buntspecht</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ebe8e1'/%3E%3Cpath d='M12 38 L28 32 L44 28 L58 32 L43 37 L28 42 Z' fill='%23292927'/%3E%3Cpath d='M25 33 Q36 13 48 22 Q39 27 33 34 Z' fill='%23292927'/%3E%3Cpath d='M28 29 Q36 19 43 23' stroke='%23f6f4ef' stroke-width='2.4' fill='none' stroke-dasharray='4 3'/%3E%3Ccircle cx='44' cy='27' r='6.5' fill='%23292927'/%3E%3Cpath d='M41 23 Q44 18 47 23' fill='%23b83b2a'/%3E%3Ccircle cx='46' cy='26' r='1.6' fill='%23f6f4ef'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23ebe8e1'/%3E%3Cpath d='M2 30 Q4 14 20 11 L33 11 Q43 13 45 24 L63 32 L45 40 Q43 52 30 55 L14 55 Q6 51 4 42 L19 41 Q26 39 27 33 Q25 27 16 27 Z' fill='%23292927'/%3E%3Cpath d='M6 19 Q14 11 26 12 Q21 20 13 22 Z' fill='%23b83b2a'/%3E%3Cpath d='M4 31 Q18 28 25 33 Q18 39 4 40 Z' fill='%23f6f4ef'/%3E%3Cpath d='M27 33 L45 31 L45 35 Z' fill='%23292927'/%3E%3Ccircle cx='35' cy='25' r='4.2' fill='%23f6f4ef'/%3E%3Ccircle cx='36.2' cy='25' r='2.1' fill='%231e1e1c'/%3E%3Cpath d='M44 26 L63 32 L44 39 Z' fill='%2366635c'/%3E%3C/svg%3E">
 <style>
 :root, [data-theme="washi"] {
   --washi:#ebe8e1; --paper:#f6f4ef; --sumi:#292927; --stone:#66635c;
@@ -30,7 +30,7 @@ h1, h2, h3 {
 .wrap { max-width:760px; margin:0 auto; display:flex; flex-direction:column; gap:32px; }
 header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid var(--line); padding-bottom:16px; }
 header h1 { font-size:clamp(26px, 5vw, 34px); letter-spacing:.03em; }
-.nav-links { display:flex; gap:12px; align-items:center; font-size:14px; flex-wrap:wrap; }
+.nav-links { display:flex; gap:10px; align-items:center; font-size:14px; flex-wrap:wrap; }
 a.back { color:var(--sumi); text-decoration:none; border-bottom:1px solid var(--stone); }
 
 .theme-switch {
@@ -74,7 +74,7 @@ button:focus-visible { outline:2px solid var(--ai); outline-offset:3px; }
 
 button.info-btn {
   font:inherit;
-  padding:8px 18px;
+  padding:5px 14px;
   border-radius:2px;
   border:1px solid var(--line);
   background:transparent;
@@ -93,12 +93,15 @@ button.info-btn[aria-expanded="true"] { border-color:var(--sumi); }
 .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
 .row input[type="search"] { flex:1; margin-bottom:0; }
 
-.info-panel {
+.info-panel, .notif-panel {
   flex-basis:100%;
   padding:14px 16px;
   background:var(--paper); border:1px solid var(--line); border-radius:2px;
   font-size:14px;
 }
+.notif-list { list-style:none; display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+.notif-list li { padding-bottom:6px; border-bottom:1px dashed var(--line); font-size:13px; }
+.notif-list li:last-child { border-bottom:0; padding-bottom:0; }
 
 .friend-list { list-style:none; display:flex; flex-direction:column; gap:10px; margin-top:12px; }
 .friend-list li {
@@ -144,6 +147,80 @@ footer { text-align:center; font-size:13px; color:var(--stone); margin-top:24px;
 .share svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; }
 .share:hover { color:var(--ai); background:var(--washi); }
 .shared { outline:2px solid var(--oak); outline-offset:6px; }
+
+/* Vollbild-Belohnungsanimation (10s) */
+.bird-celebration {
+  position:fixed; inset:0; z-index:9999;
+  display:flex; align-items:center; justify-content:center;
+  padding:24px;
+  background:radial-gradient(circle at 50% 45%, rgba(169,135,96,.28), rgba(20,21,24,.84) 70%);
+  backdrop-filter:blur(6px);
+  opacity:0; pointer-events:none;
+  transition:opacity .35s ease;
+}
+.bird-celebration.is-open { opacity:1; pointer-events:auto; }
+#confetti-canvas { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; }
+.bird-celebration-card {
+  position:relative; z-index:1;
+  width:min(420px, 100%);
+  padding:36px 28px 28px;
+  text-align:center;
+  background:var(--paper); color:var(--sumi);
+  border:1px solid var(--oak); border-radius:8px;
+  box-shadow:0 0 80px rgba(194,156,112,.35), 0 24px 60px rgba(0,0,0,.45);
+  animation:celebrationPop .55s cubic-bezier(.22,1,.36,1) both;
+}
+.bird-halo {
+  width:132px; height:132px; margin:0 auto 18px;
+  border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:radial-gradient(circle, rgba(194,156,112,.38) 0%, rgba(169,135,96,.06) 68%, transparent 72%);
+  animation:haloPulse 2.2s ease-in-out infinite alternate, birdFloat 2.8s ease-in-out infinite;
+}
+.bird-halo svg { width:84px; height:84px; filter:drop-shadow(0 8px 14px rgba(0,0,0,.22)); }
+.bird-celebration-kicker { font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--oak); margin-bottom:6px; }
+.bird-celebration-name { font-size:clamp(28px, 7vw, 38px); line-height:1.15; }
+.bird-celebration-sub { margin-top:8px; font-size:14px; color:var(--stone); }
+.bird-progress { margin-top:22px; height:3px; width:100%; overflow:hidden; border-radius:99px; background:var(--line); }
+.bird-progress > i { display:block; height:100%; width:100%; background:linear-gradient(90deg, var(--ai), var(--oak)); transform-origin:left; animation:celebrationBar 10s linear forwards; }
+.bird-celebration-close { margin-top:18px; background:transparent; color:var(--stone); border-color:var(--line); padding:6px 16px; font-size:13px; }
+@keyframes celebrationPop { from { transform:scale(.82) translateY(18px); opacity:0; } to { transform:scale(1) translateY(0); opacity:1; } }
+@keyframes haloPulse { from { box-shadow:0 0 24px rgba(194,156,112,.25); } to { box-shadow:0 0 56px rgba(194,156,112,.6); } }
+@keyframes birdFloat { 0%, 100% { transform:translateY(0) rotate(-3deg); } 50% { transform:translateY(-8px) rotate(4deg); } }
+@keyframes celebrationBar { from { transform:scaleX(1); } to { transform:scaleX(0); } }
+
+/* Sprint-Dialog & Garage */
+dialog {
+  position:relative; margin:auto; width:min(760px, calc(100% - 24px)); max-height:88vh;
+  padding:24px; border:1px solid var(--line); border-radius:4px;
+  background:var(--paper); color:var(--sumi);
+}
+dialog::backdrop { background:rgba(0,0,0,.6); }
+.dialog-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+.close-btn { width:34px; height:34px; padding:0; font-size:22px; line-height:1; background:transparent; color:var(--stone); border-color:transparent; }
+.race-top { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+.race-sub { font-size:13px; color:var(--stone); }
+.race-hud { display:flex; gap:14px; font-size:14px; align-items:center; }
+.race-garage { display:grid; grid-template-columns:repeat(auto-fill, minmax(112px, 1fr)); gap:8px; margin-bottom:14px; }
+.garage-item {
+  display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 6px;
+  font-size:11px; background:var(--washi); color:var(--sumi); border:1px solid var(--line);
+}
+.garage-item svg { width:42px; height:24px; }
+.garage-item.active { border-color:var(--ai); box-shadow:0 0 0 1px var(--ai); }
+.garage-item.locked { opacity:.42; filter:grayscale(1); }
+.race-stage { position:relative; border:1px solid var(--line); border-radius:4px; overflow:hidden; }
+#race-canvas { width:100%; height:auto; display:block; touch-action:manipulation; }
+.race-overlay {
+  position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+  background:rgba(20,21,24,.72); color:#f6f4ef;
+}
+.race-board-wrap { margin-top:16px; }
+.race-board { padding-left:20px; font-size:13px; display:flex; flex-direction:column; gap:4px; margin-top:6px; }
+
+@media (prefers-reduced-motion:reduce) {
+  .bird-celebration-card, .bird-halo, .bird-progress > i { animation:none; }
+}
 </style>
 </head>
 <body>
@@ -156,8 +233,14 @@ footer { text-align:center; font-size:13px; color:var(--stone); margin-top:24px;
         <button type="button" data-theme-set="sumi" aria-pressed="false">Dunkel</button>
       </div>
       <span id="whoami"></span>
+      <button type="button" id="notif-btn" class="quiet small" aria-expanded="false" aria-controls="notif-panel">🔔 <span id="notif-count">0</span></button>
+      <button type="button" id="sprint-btn" class="quiet small">🏁 Sprint</button>
       <button type="button" id="info-btn" class="info-btn" aria-expanded="false" aria-controls="info-panel">Info</button>
       <a class="back" href="index.html">← Startseite</a>
+    </div>
+    <div id="notif-panel" class="notif-panel" hidden>
+      <strong>Neuigkeiten</strong>
+      <ul id="notif-list" class="notif-list"></ul>
     </div>
     <div id="info-panel" class="info-panel" hidden>
       <p>Hier ist sie also, die nächste SocialMedia-Variante, nach der niemand gefragt hat. Vorteile sind: Hier bleibt alles im kleinen Raum – keine Werbung – keine Sicherheitslücken (hoffentlich).</p>
@@ -222,6 +305,26 @@ footer { text-align:center; font-size:13px; color:var(--stone); margin-top:24px;
   <footer>© 2026 Dr. Buntspecht, Mainz</footer>
 </div>
 
+<div id="bird-celebration" class="bird-celebration" role="dialog" aria-modal="true" aria-labelledby="bird-cel-name" hidden>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+  <div class="bird-celebration-card">
+    <div id="bird-cel-halo" class="bird-halo"></div>
+    <p id="bird-cel-kicker" class="bird-celebration-kicker">Neu freigeschaltet</p>
+    <h2 id="bird-cel-name" class="bird-celebration-name"></h2>
+    <p id="bird-cel-sub" class="bird-celebration-sub"></p>
+    <div class="bird-progress"><i id="bird-cel-bar"></i></div>
+    <button type="button" id="bird-cel-close" class="bird-celebration-close">Schließen</button>
+  </div>
+</div>
+
+<dialog id="sprint-dialog" aria-label="Buntspecht-Sprint">
+  <div class="dialog-head">
+    <h2>Garage &amp; Rennspiel</h2>
+    <form method="dialog"><button class="close-btn" aria-label="Schließen">×</button></form>
+  </div>
+  <div id="sprint-mount"></div>
+</dialog>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -230,6 +333,7 @@ import {
   collection, query, where, orderBy, getDocs, getCountFromServer,
   serverTimestamp, limit, startAfter, arrayUnion
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { evaluateRewards, mountSprintGame } from "./rewards-game.js";
 
 // --- Farbschema-Umschalter (Hell / Dunkel) ---
 const rawTheme = localStorage.getItem('buntspecht-theme');
@@ -247,7 +351,6 @@ document.querySelectorAll('[data-theme-set]').forEach(btn => {
   btn.addEventListener('click', () => applyTheme(btn.dataset.themeSet));
 });
 
-// --- Die 40 beliebtesten Vögel für die Profil-Sammlung ---
 const BIRDS = [
   'Adler', 'Amsel', 'Bachstelze', 'Blaumeise', 'Buchfink',
   'Buntspecht', 'Dompfaff', 'Eichelhäher', 'Eisvogel', 'Elster',
@@ -270,9 +373,112 @@ const app = initializeApp({
 
 const auth = getAuth(app);
 const db = getFirestore(app);
-
 const $ = id => document.getElementById(id);
+
 const pawnSvg = '<svg viewBox="0 0 24 30" aria-hidden="true"><circle cx="12" cy="6.5" r="4.5"/><path d="M7 12h10v2.5h-2.5c0 4 1.5 7 3.5 8.5H6c2-1.5 3.5-4.5 3.5-8.5H7zM4 24h16v4H4z"/></svg>';
+
+function birdColor(name) {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+  return `hsl(${h}, 36%, 46%)`;
+}
+
+function birdSvg(color) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15c3-5 8-7 13-6l3-2-1.5 3.5c0 4-3.5 7.5-9.5 7.5-2 0-3.8-.8-5-3z" fill="${color}"/><path d="M8 12c2-2 5-3 7-2" stroke="var(--paper)" stroke-width="1.2" fill="none"/></svg>`;
+}
+
+// --- 10s-Belohnungs-Overlay + Konfetti ---
+let celebrationTimer = null;
+let confettiRaf = null;
+let confettiResizeHandler = null;
+
+function stopConfetti() {
+  if (confettiRaf) cancelAnimationFrame(confettiRaf);
+  confettiRaf = null;
+  if (confettiResizeHandler) {
+    window.removeEventListener('resize', confettiResizeHandler);
+    confettiResizeHandler = null;
+  }
+  const canvas = $('confetti-canvas');
+  canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+}
+
+function startConfetti(durationMs = 10000) {
+  stopConfetti();
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const canvas = $('confetti-canvas');
+  const ctx = canvas.getContext('2d');
+  const resize = () => {
+    canvas.width = window.innerWidth * devicePixelRatio;
+    canvas.height = window.innerHeight * devicePixelRatio;
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  };
+  resize();
+  confettiResizeHandler = resize;
+  window.addEventListener('resize', confettiResizeHandler);
+
+  const colors = ['#b83b2a', '#c29c70', '#7c9ab8', '#f6f4ef', '#e07a6c'];
+  const pieces = Array.from({ length: 110 }, () => ({
+    x: Math.random() * window.innerWidth,
+    y: -20 - Math.random() * window.innerHeight * 0.8,
+    w: 6 + Math.random() * 7,
+    h: 4 + Math.random() * 5,
+    vx: -1.6 + Math.random() * 3.2,
+    vy: 1.8 + Math.random() * 3.2,
+    rot: Math.random() * Math.PI * 2,
+    vr: -0.12 + Math.random() * 0.24,
+    color: colors[Math.floor(Math.random() * colors.length)]
+  }));
+
+  const start = performance.now();
+  const frame = now => {
+    const elapsed = now - start;
+    if (elapsed >= durationMs) { stopConfetti(); return; }
+    const fade = elapsed > durationMs - 1400 ? (durationMs - elapsed) / 1400 : 1;
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    ctx.globalAlpha = Math.max(0, fade);
+    for (const p of pieces) {
+      p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+      if (p.y > window.innerHeight + 24) { p.y = -16; p.x = Math.random() * window.innerWidth; }
+      ctx.save();
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    confettiRaf = requestAnimationFrame(frame);
+  };
+  confettiRaf = requestAnimationFrame(frame);
+}
+
+function closeBirdCelebration() {
+  clearTimeout(celebrationTimer);
+  stopConfetti();
+  const el = $('bird-celebration');
+  el.classList.remove('is-open');
+  el.hidden = true;
+}
+
+function showBirdCelebration(title, isNew, subText = '') {
+  const el = $('bird-celebration');
+  $('bird-cel-halo').innerHTML = birdSvg(birdColor(title));
+  $('bird-cel-kicker').textContent = isNew ? 'Neu freigeschaltet' : 'Wiederentdeckt';
+  $('bird-cel-name').textContent = title;
+  $('bird-cel-sub').textContent = subText || (isNew ? 'Gespeichert in deinem Profil.' : 'Schon im Besitz – aber trotzdem dabei.');
+  const bar = $('bird-cel-bar');
+  bar.style.animation = 'none';
+  void bar.offsetWidth;
+  bar.style.animation = 'celebrationBar 10s linear forwards';
+  el.hidden = false;
+  requestAnimationFrame(() => el.classList.add('is-open'));
+  startConfetti(10000);
+  clearTimeout(celebrationTimer);
+  celebrationTimer = setTimeout(closeBirdCelebration, 10000);
+}
+
+$('bird-cel-close').addEventListener('click', closeBirdCelebration);
+$('bird-celebration').addEventListener('click', e => {
+  if (e.target === $('bird-celebration')) closeBirdCelebration();
+});
 
 function shareButton(hash, page) {
   const b = document.createElement('button');
@@ -300,11 +506,49 @@ let myName = '';
 let friendIds = [];
 let allRelations = new Map();
 let lastPostDoc = null;
+let rewardState = { vehicles: ['rostlaube'], activeVehicle: 'rostlaube' };
+let unmountSprint = null;
 
 $('info-btn').addEventListener('click', () => {
   const panel = $('info-panel');
   panel.hidden = !panel.hidden;
   $('info-btn').setAttribute('aria-expanded', String(!panel.hidden));
+});
+
+$('notif-btn').addEventListener('click', () => {
+  const panel = $('notif-panel');
+  const open = panel.hidden;
+  panel.hidden = !open;
+  $('notif-btn').setAttribute('aria-expanded', String(open));
+  if (open && me) {
+    localStorage.setItem(`buntspecht-notif-seen-${me.uid}`, String(Date.now()));
+    $('notif-count').textContent = '0';
+  }
+});
+
+$('sprint-btn').addEventListener('click', () => {
+  if (!me) return;
+  if (unmountSprint) unmountSprint();
+  unmountSprint = mountSprintGame($('sprint-mount'), {
+    db,
+    uid: me.uid,
+    userName: myName,
+    vehicles: rewardState.vehicles,
+    activeVehicle: rewardState.activeVehicle,
+    onSelectVehicle: async vehicleId => {
+      rewardState.activeVehicle = vehicleId;
+      await setDoc(doc(db, 'users', me.uid), { activeVehicle: vehicleId }, { merge: true });
+    }
+  });
+  $('sprint-dialog').showModal();
+});
+
+window.addEventListener('storage', async e => {
+  if (e.key === 'buntspecht-supermarket-shared' && me) {
+    const res = await evaluateRewards(db, me.uid, myName, 'supermarket');
+    rewardState = res;
+    res.newlyUnlocked.forEach(u => showBirdCelebration(u.vehicle.name, true, `Bonus: ${u.milestoneLabel}`));
+  }
 });
 
 onAuthStateChanged(auth, async user => {
@@ -321,13 +565,14 @@ onAuthStateChanged(auth, async user => {
   $('app').hidden = false;
 
   try {
-    await setDoc(doc(db, 'users', me.uid), {
-      name: myName,
-      nameLower: myName.toLowerCase(),
-      updatedAt: serverTimestamp()
-    }, { merge: true });
+    const rewardRes = await evaluateRewards(db, me.uid, myName, null);
+    rewardState = rewardRes;
+    if (rewardRes.newlyUnlocked.length) {
+      const first = rewardRes.newlyUnlocked[0];
+      showBirdCelebration(first.vehicle.name, true, `Meilenstein: ${first.milestoneLabel}`);
+    }
   } catch (e) {
-    console.warn('Profil konnte nicht gespeichert werden:', e);
+    console.warn('Belohnungen konnten nicht geprüft werden:', e);
   }
 
   await refreshAll();
@@ -336,7 +581,61 @@ onAuthStateChanged(auth, async user => {
 async function refreshAll() {
   await loadFriendships();
   await loadFeed(true);
+  await loadNotifications();
   await showShared();
+}
+
+async function loadNotifications() {
+  if (!me) return;
+  const seenMs = Number(localStorage.getItem(`buntspecht-notif-seen-${me.uid}`) || '0');
+  const items = [];
+
+  try {
+    if (friendIds.length) {
+      const fSnap = await getDocs(query(
+        collection(db, 'posts'),
+        where('authorId', 'in', friendIds.slice(0, 30)),
+        orderBy('createdAt', 'desc'),
+        limit(15)
+      ));
+      for (const d of fSnap.docs) {
+        const ms = d.data().createdAt?.toMillis?.() || 0;
+        if (ms > seenMs) items.push(`Neues Bild von ${d.data().authorName || 'Freund'}`);
+      }
+    }
+
+    const myPosts = await getDocs(query(collection(db, 'posts'), where('authorId', '==', me.uid), limit(10)));
+    for (const p of myPosts.docs) {
+      const [likesSnap, commentsSnap] = await Promise.all([
+        getDocs(collection(db, 'posts', p.id, 'likes')),
+        getDocs(collection(db, 'posts', p.id, 'comments'))
+      ]);
+      for (const l of likesSnap.docs) {
+        if (l.id !== me.uid && (l.data().am?.toMillis?.() || 0) > seenMs) {
+          items.push('Jemand hat dein Bild geliked');
+        }
+      }
+      for (const c of commentsSnap.docs) {
+        const cd = c.data();
+        if (cd.authorId !== me.uid && (cd.createdAt?.toMillis?.() || 0) > seenMs) {
+          items.push(`${cd.authorName || 'Freund'} hat kommentiert: „${String(cd.text || '').slice(0, 40)}“`);
+        }
+      }
+    }
+  } catch {}
+
+  $('notif-count').textContent = String(items.length);
+  const list = $('notif-list');
+  list.replaceChildren();
+  if (!items.length) {
+    list.innerHTML = '<li>Keine neuen Benachrichtigungen.</li>';
+  } else {
+    items.slice(0, 20).forEach(text => {
+      const li = document.createElement('li');
+      li.textContent = text;
+      list.append(li);
+    });
+  }
 }
 
 async function showShared() {
@@ -354,15 +653,10 @@ async function showShared() {
     } catch {}
   }
   if (card) { card.classList.add('shared'); card.scrollIntoView({ block:'center' }); }
-  else {
-    $('feed-status').textContent = 'Dieser Beitrag ist nicht verfügbar. Du siehst nur Beiträge von Freunden.';
-    $('feed-status').scrollIntoView({ block:'center' });
-  }
 }
 
 async function loadFriendships() {
-  const q = query(collection(db, 'friendships'), where('users', 'array-contains', me.uid));
-  const snap = await getDocs(q);
+  const snap = await getDocs(query(collection(db, 'friendships'), where('users', 'array-contains', me.uid)));
   allRelations.clear();
   friendIds = [];
   const incoming = [];
@@ -416,9 +710,7 @@ async function loadFriendships() {
   $('friends-count').textContent = accepted.length;
   $('friends-list').replaceChildren();
   if (!accepted.length) {
-    const li = document.createElement('li');
-    li.innerHTML = '<span class="badge">Noch keine Freunde hinzugefügt.</span>';
-    $('friends-list').append(li);
+    $('friends-list').innerHTML = '<li><span class="badge">Noch keine Freunde hinzugefügt.</span></li>';
     return;
   }
   for (const f of accepted) {
@@ -450,43 +742,26 @@ $('search-form').addEventListener('submit', async e => {
   status.textContent = 'Suche läuft …';
   try {
     const snap = await getDocs(collection(db, 'users'));
-    const hits = snap.docs.filter(d => {
-      if (d.id === me.uid) return false;
-      const n = (d.data().nameLower || d.data().name || '').toLowerCase();
-      return n.includes(term);
-    });
-    if (!hits.length) {
-      status.textContent = 'Keine passenden Mitglieder gefunden.';
-      return;
-    }
+    const hits = snap.docs.filter(d => d.id !== me.uid && (d.data().nameLower || d.data().name || '').toLowerCase().includes(term));
+    if (!hits.length) { status.textContent = 'Keine passenden Mitglieder gefunden.'; return; }
     status.textContent = '';
     for (const d of hits) {
       const uid = d.id;
       const name = d.data().name || 'Mitglied';
       const li = document.createElement('li');
-      const label = document.createElement('span');
-      label.textContent = name;
-      li.append(label);
-
+      li.append(Object.assign(document.createElement('span'), { textContent: name }));
       const rel = allRelations.get(uid);
       if (rel?.status === 'accepted') {
-        const b = document.createElement('span');
-        b.className = 'badge';
-        b.textContent = 'Bereits befreundet';
-        li.append(b);
+        li.append(Object.assign(document.createElement('span'), { className: 'badge', textContent: 'Bereits befreundet' }));
       } else if (rel?.status === 'pending') {
-        const b = document.createElement('span');
-        b.className = 'badge';
-        b.textContent = rel.requester === me.uid ? 'Anfrage gesendet' : 'Anfrage wartet oben';
-        li.append(b);
+        li.append(Object.assign(document.createElement('span'), { className: 'badge', textContent: rel.requester === me.uid ? 'Anfrage gesendet' : 'Anfrage wartet oben' }));
       } else {
         const btn = document.createElement('button');
         btn.className = 'small';
         btn.textContent = 'Anfragen';
         btn.onclick = async () => {
           btn.disabled = true;
-          const id = pairId(me.uid, uid);
-          await setDoc(doc(db, 'friendships', id), {
+          await setDoc(doc(db, 'friendships', pairId(me.uid, uid)), {
             users: [me.uid, uid].sort(),
             requester: me.uid,
             status: 'pending',
@@ -515,19 +790,12 @@ function compressImage(file, maxSide = 900, quality = 0.72) {
       img.onload = () => {
         let { width, height } = img;
         if (width > maxSide || height > maxSide) {
-          if (width >= height) {
-            height = Math.round((height * maxSide) / width);
-            width = maxSide;
-          } else {
-            width = Math.round((width * maxSide) / height);
-            height = maxSide;
-          }
+          if (width >= height) { height = Math.round((height * maxSide) / width); width = maxSide; }
+          else { width = Math.round((width * maxSide) / height); height = maxSide; }
         }
         const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
+        canvas.width = width; canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
         resolve(canvas.toDataURL('image/jpeg', quality));
       };
       img.src = reader.result;
@@ -536,7 +804,6 @@ function compressImage(file, maxSide = 900, quality = 0.72) {
   });
 }
 
-// --- Beitrag speichern + zufälligen Vogel ins Profil legen ---
 $('post-form').addEventListener('submit', async e => {
   e.preventDefault();
   const file = $('post-file').files[0];
@@ -544,22 +811,16 @@ $('post-form').addEventListener('submit', async e => {
   const status = $('post-status');
   const btn = $('post-submit');
   status.classList.remove('err');
-
   if (!file) { status.textContent = 'Bitte wähle ein Bild aus.'; return; }
 
   btn.disabled = true;
   status.textContent = 'Bild wird verkleinert und gespeichert …';
   try {
     let imageData = await compressImage(file, 900, 0.72);
-    if (imageData.length > 720000) {
-      imageData = await compressImage(file, 640, 0.6);
-    }
-    if (imageData.length > 780000) {
-      throw new Error('Das Bild ist selbst verkleinert zu groß für Firestore.');
-    }
+    if (imageData.length > 720000) imageData = await compressImage(file, 640, 0.6);
+    if (imageData.length > 780000) throw new Error('Das Bild ist selbst verkleinert zu groß für Firestore.');
 
     const awardedBird = BIRDS[Math.floor(Math.random() * BIRDS.length)];
-
     await addDoc(collection(db, 'posts'), {
       authorId: me.uid,
       authorName: myName,
@@ -569,15 +830,25 @@ $('post-form').addEventListener('submit', async e => {
       createdAt: serverTimestamp()
     });
 
+    let isNewBird = true;
     try {
-      await setDoc(doc(db, 'users', me.uid), {
-        birds: arrayUnion(awardedBird),
-        updatedAt: serverTimestamp()
-      }, { merge: true });
+      const userSnap = await getDoc(doc(db, 'users', me.uid));
+      const existing = Array.isArray(userSnap.data()?.birds) ? userSnap.data().birds : [];
+      isNewBird = !existing.includes(awardedBird);
+      await setDoc(doc(db, 'users', me.uid), { birds: arrayUnion(awardedBird), updatedAt: serverTimestamp() }, { merge: true });
     } catch {}
 
+    const rewardRes = await evaluateRewards(db, me.uid, myName, 'photo');
+    rewardState = rewardRes;
+
     $('post-form').reset();
-    status.textContent = `Beitrag wurde geteilt – du hast einen Vogel erhalten: ${awardedBird}.`;
+    status.textContent = `Beitrag geteilt – Vogel: ${awardedBird}.`;
+    if (rewardRes.newlyUnlocked.length) {
+      const v = rewardRes.newlyUnlocked[0];
+      showBirdCelebration(v.vehicle.name, true, `${awardedBird} + Gefährt (${v.milestoneLabel})`);
+    } else {
+      showBirdCelebration(awardedBird, isNewBird);
+    }
     await loadFeed(true);
   } catch (err) {
     status.classList.add('err');
@@ -586,53 +857,33 @@ $('post-form').addEventListener('submit', async e => {
   btn.disabled = false;
 });
 
-// --- Feed mit Nachladen (startAfter) ---
 async function loadFeed(reset = false) {
-  const feed = $('feed');
-  const status = $('feed-status');
-  const moreBtn = $('load-more');
-
+  const feed = $('feed'), status = $('feed-status'), moreBtn = $('load-more');
   if (reset) {
-    feed.replaceChildren();
-    lastPostDoc = null;
-    moreBtn.hidden = true;
-    status.classList.remove('err');
-    status.textContent = 'Beiträge werden geladen …';
+    feed.replaceChildren(); lastPostDoc = null; moreBtn.hidden = true;
+    status.classList.remove('err'); status.textContent = 'Beiträge werden geladen …';
   } else {
-    moreBtn.disabled = true;
-    moreBtn.textContent = 'Wird geladen …';
+    moreBtn.disabled = true; moreBtn.textContent = 'Wird geladen …';
   }
-
   try {
     const visibleIds = [me.uid, ...friendIds].slice(0, 30);
-    const parts = [
-      collection(db, 'posts'),
-      where('authorId', 'in', visibleIds),
-      orderBy('createdAt', 'desc')
-    ];
+    const parts = [collection(db, 'posts'), where('authorId', 'in', visibleIds), orderBy('createdAt', 'desc')];
     if (!reset && lastPostDoc) parts.push(startAfter(lastPostDoc));
     parts.push(limit(FEED_LIMIT));
 
     const snap = await getDocs(query(...parts));
-    if (reset && snap.empty) {
-      status.textContent = 'Noch keine Beiträge vorhanden. Teile das erste Bild!';
-      moreBtn.hidden = true;
-      return;
-    }
-
+    if (reset && snap.empty) { status.textContent = 'Noch keine Beiträge vorhanden.'; moreBtn.hidden = true; return; }
     if (reset) status.textContent = '';
     for (const d of snap.docs) {
       if (!$(`post-${d.id}`)) feed.append(await renderPost(d.id, d.data()));
     }
-
     if (snap.docs.length > 0) lastPostDoc = snap.docs[snap.docs.length - 1];
     moreBtn.hidden = snap.docs.length < FEED_LIMIT;
   } catch (err) {
     status.classList.add('err');
     status.textContent = 'Beiträge konnten nicht geladen werden: ' + err.message;
   } finally {
-    moreBtn.disabled = false;
-    moreBtn.textContent = 'Ältere Beiträge laden';
+    moreBtn.disabled = false; moreBtn.textContent = 'Ältere Beiträge laden';
   }
 }
 
@@ -640,63 +891,45 @@ $('load-more').addEventListener('click', () => loadFeed(false));
 
 async function renderPost(postId, data) {
   const card = document.createElement('article');
-  card.className = 'card';
-  card.id = `post-${postId}`;
+  card.className = 'card'; card.id = `post-${postId}`;
 
   const head = document.createElement('div');
   head.className = 'post-head';
-  const author = document.createElement('span');
-  author.className = 'post-author';
-  author.textContent = data.authorName || 'Mitglied';
-  const meta = document.createElement('span');
-  meta.className = 'post-date';
-  meta.textContent = formatDate(data.createdAt);
-  head.append(author, meta);
+  head.append(
+    Object.assign(document.createElement('span'), { className: 'post-author', textContent: data.authorName || 'Mitglied' }),
+    Object.assign(document.createElement('span'), { className: 'post-date', textContent: formatDate(data.createdAt) })
+  );
 
   const img = document.createElement('img');
   img.className = 'post-img';
   img.src = data.imageData || data.imageUrl || '';
   img.alt = data.caption || `Beitrag von ${data.authorName}`;
   img.loading = 'lazy';
-
   card.append(head, img);
 
   if (data.caption) {
-    const cap = document.createElement('p');
-    cap.className = 'post-caption';
-    cap.textContent = data.caption;
-    card.append(cap);
+    card.append(Object.assign(document.createElement('p'), { className: 'post-caption', textContent: data.caption }));
   }
 
   const actions = document.createElement('div');
   actions.className = 'actions';
-  const likeBtn = await createLikeButton(postId);
-  actions.append(likeBtn, shareButton(`post=${postId}`, 'blog.html'));
-
+  actions.append(await createLikeButton(postId), shareButton(`post=${postId}`, 'blog.html'));
   if (data.authorId === me.uid) {
     const del = document.createElement('button');
-    del.className = 'small quiet';
-    del.style.marginLeft = 'auto';
-    del.textContent = 'Löschen';
+    del.className = 'small quiet'; del.style.marginLeft = 'auto'; del.textContent = 'Löschen';
     del.onclick = async () => {
       if (!confirm('Diesen Beitrag wirklich löschen?')) return;
-      await deleteDoc(doc(db, 'posts', postId));
-      card.remove();
+      await deleteDoc(doc(db, 'posts', postId)); card.remove();
     };
     actions.append(del);
   }
-  card.append(actions);
-
-  const commentsBox = await createCommentsSection(postId);
-  card.append(commentsBox);
-
+  card.append(actions, await createCommentsSection(postId));
   return card;
 }
 
 async function createLikeButton(postId) {
   const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'pawn';
+  b.type = 'button'; b.className = 'pawn';
   b.innerHTML = pawnSvg + '<span>0</span>';
   const span = b.querySelector('span');
   const likeRef = doc(db, 'posts', postId, 'likes', me.uid);
@@ -706,11 +939,9 @@ async function createLikeButton(postId) {
     const [own, all] = await Promise.all([getDoc(likeRef), getCountFromServer(likesCol)]);
     const voted = own.exists();
     span.textContent = all.data().count;
-    b.classList.toggle('voted', voted);
-    b.setAttribute('aria-pressed', voted);
+    b.classList.toggle('voted', voted); b.setAttribute('aria-pressed', voted);
     return voted;
   };
-
   let voted = await refresh();
   b.onclick = async () => {
     b.disabled = true;
@@ -718,19 +949,14 @@ async function createLikeButton(postId) {
       if (voted) await deleteDoc(likeRef);
       else await setDoc(likeRef, { am: serverTimestamp() });
       voted = await refresh();
-    } finally {
-      b.disabled = false;
-    }
+    } finally { b.disabled = false; }
   };
   return b;
 }
 
-// --- Kommentare inkl. Löschen eigener Kommentare ---
 async function createCommentsSection(postId) {
-  const box = document.createElement('div');
-  box.className = 'comments';
-  const list = document.createElement('ul');
-  list.className = 'comment-list';
+  const box = document.createElement('div'); box.className = 'comments';
+  const list = document.createElement('ul'); list.className = 'comment-list';
   const commentsCol = collection(db, 'posts', postId, 'comments');
 
   const loadComments = async () => {
@@ -739,43 +965,30 @@ async function createCommentsSection(postId) {
     for (const c of snap.docs) {
       const cd = c.data();
       const li = document.createElement('li');
-      const textWrap = document.createElement('span');
+      const wrap = document.createElement('span');
       const strong = document.createElement('strong');
       strong.textContent = `${cd.authorName}: `;
-      textWrap.append(strong, document.createTextNode(cd.text));
-      li.append(textWrap);
-
+      wrap.append(strong, document.createTextNode(cd.text));
+      li.append(wrap);
       if (cd.authorId === me.uid) {
         const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'comment-del';
-        del.title = 'Kommentar löschen';
-        del.setAttribute('aria-label', 'Eigenen Kommentar löschen');
-        del.textContent = '×';
+        del.type = 'button'; del.className = 'comment-del'; del.textContent = '×';
         del.onclick = async () => {
           if (!confirm('Kommentar löschen?')) return;
-          await deleteDoc(doc(db, 'posts', postId, 'comments', c.id));
-          li.remove();
+          await deleteDoc(doc(db, 'posts', postId, 'comments', c.id)); li.remove();
         };
         li.append(del);
       }
-
       list.append(li);
     }
   };
   await loadComments();
 
-  const form = document.createElement('form');
-  form.className = 'comment-form';
+  const form = document.createElement('form'); form.className = 'comment-form';
   const input = document.createElement('input');
-  input.type = 'text';
-  input.maxLength = 400;
-  input.placeholder = 'Kommentar schreiben …';
-  input.required = true;
+  input.type = 'text'; input.maxLength = 400; input.placeholder = 'Kommentar schreiben …'; input.required = true;
   const submit = document.createElement('button');
-  submit.type = 'submit';
-  submit.className = 'small quiet';
-  submit.textContent = 'Senden';
+  submit.type = 'submit'; submit.className = 'small quiet'; submit.textContent = 'Senden';
   form.append(input, submit);
 
   form.onsubmit = async e => {
@@ -784,84 +997,21 @@ async function createCommentsSection(postId) {
     if (!text) return;
     submit.disabled = true;
     try {
-      await addDoc(commentsCol, {
-        authorId: me.uid,
-        authorName: myName,
-        text,
-        createdAt: serverTimestamp()
-      });
+      await addDoc(commentsCol, { authorId: me.uid, authorName: myName, text, createdAt: serverTimestamp() });
+      const rewardRes = await evaluateRewards(db, me.uid, myName, 'comment');
+      rewardState = rewardRes;
+      if (rewardRes.newlyUnlocked.length) {
+        const v = rewardRes.newlyUnlocked[0];
+        showBirdCelebration(v.vehicle.name, true, `Meilenstein: ${v.milestoneLabel}`);
+      }
       input.value = '';
       await loadComments();
-    } finally {
-      submit.disabled = false;
-    }
+    } finally { submit.disabled = false; }
   };
 
   box.append(list, form);
   return box;
 }
-</script>
-  <!-- Vogel-Feier: in blog.html direkt vor </body> einfügen -->
-<style>
-.feier { position:fixed; inset:0; z-index:9999; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; text-align:center; cursor:pointer; color:#fff8e6; background:rgba(20,18,14,.86); animation:feierEin .5s ease both, feierAus .6s ease 6.4s forwards; }
-.feier::before { content:""; position:absolute; top:50%; left:50%; width:220vmax; height:220vmax; margin:-110vmax; background:repeating-conic-gradient(rgba(255,214,120,.2) 0 8deg, transparent 8deg 20deg); -webkit-mask:radial-gradient(circle, #000, transparent 45%); mask:radial-gradient(circle, #000, transparent 45%); animation:strahlen 18s linear infinite; }
-.feier > * { position:relative; }
-.feier svg { width:min(62vw, 280px); filter:drop-shadow(0 0 24px #ffd66e) drop-shadow(0 0 60px #ffb938); animation:vogelEin 1.1s cubic-bezier(.2,1.5,.4,1) both, schweben 2s ease-in-out 1.1s infinite alternate; }
-.feier .fluegel { transform-box:fill-box; transform-origin:80% 90%; animation:flattern .35s ease-in-out infinite alternate; }
-.feier h2 { margin:0; font-size:clamp(30px, 9vw, 52px); text-shadow:0 0 18px #ffc34d; }
-.feier i { position:absolute; top:-20px; width:9px; height:15px; }
-@keyframes feierEin { from { opacity:0; } }
-@keyframes feierAus { to { opacity:0; } }
-@keyframes strahlen { to { transform:rotate(360deg); } }
-@keyframes vogelEin { from { transform:scale(0) rotate(-40deg); } }
-@keyframes schweben { to { transform:translateY(-14px); } }
-@keyframes flattern { from { transform:rotate(-14deg); } to { transform:rotate(22deg); } }
-@media (prefers-reduced-motion:reduce) { .feier::before, .feier svg, .feier .fluegel { animation:none; } }
-</style>
-<script>
-(() => {
-  function feiern(name) {
-    let h = 0;
-    for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360; // gleiche Farbe wie auf der Sammelkarte
-    const farbe = `hsl(${h}, 55%, 55%)`;
-    const box = document.createElement('div');
-    box.className = 'feier';
-    box.setAttribute('role', 'alert');
-    box.innerHTML = `
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M4 15c3-5 8-7 13-6l3-2-1.5 3.5c0 4-3.5 7.5-9.5 7.5-2 0-3.8-.8-5-3z" fill="${farbe}"/>
-        <path class="fluegel" d="M13 13C11 8 7 6 5 5c0 5 2 9 7 10z" fill="${farbe}" stroke="#fff8e6" stroke-width=".5"/>
-        <circle cx="16.5" cy="11" r=".8" fill="#1e1e1c"/>
-      </svg>
-      <p>Dein Vogel zum neuen Beitrag</p>
-      <h2></h2>
-      <p style="font-size:13px;opacity:.7">Tippen zum Schließen</p>`;
-    box.querySelector('h2').textContent = name;
-    document.body.append(box);
-    const ende = setTimeout(() => box.remove(), 7000);
-    box.onclick = () => { clearTimeout(ende); box.remove(); };
-
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const farben = ['#ffd66e', '#b83b2a', '#f6f4ef', '#7c9ab8', '#8fae7e'];
-    for (let i = 0; i < 120; i++) {
-      const k = document.createElement('i');
-      k.style.left = `${Math.random() * 100}%`;
-      k.style.background = farben[i % farben.length];
-      box.append(k);
-      k.animate(
-        [{ transform:'translate(0, 0) rotate(0)' },
-         { transform:`translate(${Math.random() * 200 - 100}px, 110vh) rotate(${Math.random() * 1440}deg)` }],
-        { duration:2500 + Math.random() * 2500, delay:Math.random() * 2000, fill:'forwards', easing:'ease-in' });
-    }
-  }
-
-  // Startet, sobald die Erfolgsmeldung nach dem Hochladen erscheint
-  const status = document.getElementById('post-status');
-  new MutationObserver(() => {
-    const treffer = status.textContent.match(/Vogel erhalten: (.+)\.$/);
-    if (treffer) feiern(treffer[1]);
-  }).observe(status, { childList:true });
-})();
 </script>
 </body>
 </html>
