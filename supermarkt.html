@@ -338,8 +338,11 @@ onAuthStateChanged(auth, async user => {
     document.getElementById('login-gate').style.display = 'flex';  
   }  
 });  
-  
-window._saveToFirebase = async (data) => { if (!currentUser || !geladen) throw new Error('Nicht gespeichert: Karte noch nicht geladen'); await setDoc(doc(db,'supermarkets',currentUser.uid), data); };  
+window._saveToFirebase = async (data) => {
+  if (!currentUser || !geladen) throw new Error('Nicht gespeichert: Karte noch nicht geladen');
+  await setDoc(doc(db, 'supermarkets', currentUser.uid), data);
+  localStorage.setItem('buntspecht-supermarket-shared', String(Date.now()));
+};  
 window._loadFromFirebase = async () => { if (!currentUser) return null; const s=await getDoc(doc(db,'supermarkets',currentUser.uid)); return s.exists()?s.data():null; };  
 </script>  
   
