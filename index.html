@@ -9,10 +9,6 @@
   --washi:#ebe8e1; --paper:#f6f4ef; --sumi:#292927; --stone:#66635c;
   --oak:#a98760; --ai:#34465a; --line:#cfcac0; --err:#8c3b2e;
 }
-[data-theme="kozo"] {
-  --washi:#f9f8f5; --paper:#ffffff; --sumi:#232321; --stone:#6e6b64;
-  --oak:#9a7b56; --ai:#2f455c; --line:#dedad2; --err:#8c3b2e;
-}
 [data-theme="sumi"] {
   --washi:#1c1d1f; --paper:#26282b; --sumi:#e7e4dc; --stone:#9f9a90;
   --oak:#c29c70; --ai:#7c9ab8; --line:#3d4045; --err:#e07a6c;
@@ -46,15 +42,15 @@ header p { color:var(--stone); text-align:center; }
 }
 #brand-trigger:hover { opacity:.82; }
 
-/* Theme-Umschalter oben rechts */
+/* Theme-Umschalter unten unter dem Marktplaner */
 .theme-switch {
-  position:fixed; top:16px; right:16px; z-index:40;
+  align-self:center;
   display:inline-flex; gap:4px;
   background:var(--paper); border:1px solid var(--line);
   border-radius:99px; padding:3px;
 }
 .theme-switch button {
-  padding:4px 10px; font-size:12px; border:0; border-radius:99px;
+  padding:5px 14px; font-size:12px; border:0; border-radius:99px;
   background:transparent; color:var(--stone);
 }
 .theme-switch button[aria-pressed="true"] {
@@ -205,12 +201,6 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
 </head>
 <body>
 
-<div class="theme-switch" role="group" aria-label="Papier- und Tinten-Design">
-  <button type="button" data-theme-set="washi" aria-pressed="true">Washi</button>
-  <button type="button" data-theme-set="kozo" aria-pressed="false">Kozo</button>
-  <button type="button" data-theme-set="sumi" aria-pressed="false">Sumi</button>
-</div>
-
 <header>
   <h1><span id="brand-trigger" title="Tipp mal drauf">Dr. Buntspecht</span></h1>
   <p>Schön, dass du da bist.</p>
@@ -260,6 +250,11 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
     <div class="cloth" aria-hidden="true"><span>市</span><span>場</span><span>へ</span></div>
     <span class="caption">Tritt ein zum Marktplaner</span>
   </a>
+
+  <div class="theme-switch" role="group" aria-label="Farbschema">
+    <button type="button" data-theme-set="washi" aria-pressed="true">Hell</button>
+    <button type="button" data-theme-set="sumi" aria-pressed="false">Dunkel</button>
+  </div>
 </main>
 
 <dialog id="viewer" aria-labelledby="view-title">
@@ -315,13 +310,15 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
 <footer>© 2026 Dr. Buntspecht, Mainz<br><small><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></small></footer>
 
 <script>
-// --- Theme-Umschalter (Washi / Kozo / Sumi-Nacht) ---
-const savedTheme = localStorage.getItem('buntspecht-theme') || 'washi';
+// --- Farbschema-Umschalter (Hell / Dunkel) ---
+const rawTheme = localStorage.getItem('buntspecht-theme');
+const savedTheme = rawTheme === 'sumi' ? 'sumi' : 'washi';
 function applyTheme(t) {
-  document.documentElement.dataset.theme = t;
-  localStorage.setItem('buntspecht-theme', t);
+  const mode = t === 'sumi' ? 'sumi' : 'washi';
+  document.documentElement.dataset.theme = mode;
+  localStorage.setItem('buntspecht-theme', mode);
   document.querySelectorAll('[data-theme-set]').forEach(btn => {
-    btn.setAttribute('aria-pressed', String(btn.dataset.themeSet === t));
+    btn.setAttribute('aria-pressed', String(btn.dataset.themeSet === mode));
   });
 }
 applyTheme(savedTheme);
@@ -698,7 +695,6 @@ async function showProfile(person) {
   $('p-avatar').replaceChildren(avatar(person));
   $('p-own').hidden = person.uid !== auth.currentUser.uid;
 
-  // Gesammelte Vögel alphabetisch anzeigen
   const sortedBirds = [...(Array.isArray(person.birds) ? person.birds : [])]
     .sort((a, b) => a.localeCompare(b, 'de'));
   $('p-bird-count').textContent = sortedBirds.length;
