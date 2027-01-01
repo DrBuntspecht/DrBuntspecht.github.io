@@ -617,8 +617,13 @@ function setModus(an) {
   $('error').classList.remove('ok');
   $('error').textContent = '';
 }
-
 async function syncUserProfile(user, explicitName) {
+  // NEU: Namen bestehender Mitglieder reservieren
+  if (user.displayName) {
+    const key = user.displayName.trim().toLowerCase().replace(/\s+/g, ' ');
+    setDoc(doc(db, 'usernames', key), { uid:user.uid }).catch(() => {});
+  }
+
   const handle = (explicitName || user.displayName || (user.email ? user.email.split('@')[0] : 'Mitglied')).trim();
   $('greeting').textContent = `Hi, ${handle}`;
   try {
@@ -672,11 +677,19 @@ form.addEventListener('submit', async event => {
   $('submit').disabled = true;
   try {
     if (neu) {
+      const key = name.toLowerCase().replace(/\s+/g, ' ');
+      if (!/^[a-zäöüß0-9][a-zäöüß0-9 _.-]{1,29}$/.test(key)) throw { code:'name/ungueltig' };
+      const platz = doc(db, 'usernames', key);
+      if ((await getDoc(platz)).exists()) throw { code:'name/vergeben' };
       const { user } = await createUserWithEmailAndPassword(auth, email, passwort);
-      setModus(false);
       try {
-        await updateProfile(user, { displayName: name });
-      } catch { console.warn('Name konnte nicht gespeichert werden.'); }
+        await setDoc(platz, { uid:user.uid });
+      } catch {
+        await user.delete(); // Name wurde gerade vergeben oder Speichern schlug fehl
+        throw { code:'name/vergeben' };
+      }
+      setModus(false);
+      await updateProfile(user, { displayName:name });
       await syncUserProfile(user, name);
     } else {
       await signInWithEmailAndPassword(auth, email, passwort);
@@ -685,6 +698,8 @@ form.addEventListener('submit', async event => {
     const messages = {
       'auth/invalid-credential': 'E-Mail oder Passwort ist falsch.',
       'auth/invalid-email': 'Diese E-Mail-Adresse ist ungültig.',
+      'name/vergeben': 'Dieser Name ist leider nicht verfügbar.',
+      'name/ungueltig': 'Name: 2 bis 30 Zeichen, nur Buchstaben, Zahlen, Leerzeichen, _ . -',
       'auth/email-already-in-use': 'Zu dieser E-Mail gibt es schon ein Konto.',
       'auth/weak-password': 'Das Passwort ist zu schwach.',
       'auth/password-does-not-meet-requirements': 'Das Passwort erfüllt die Anforderungen nicht.',
