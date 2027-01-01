@@ -1,20 +1,30 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-theme="washi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blog – Dr. Buntspecht</title>
 <style>
-:root {
+:root, [data-theme="washi"] {
   --washi:#ebe8e1; --paper:#f6f4ef; --sumi:#292927; --stone:#66635c;
   --oak:#a98760; --ai:#34465a; --line:#cfcac0; --err:#8c3b2e;
 }
+[data-theme="kozo"] {
+  --washi:#f9f8f5; --paper:#ffffff; --sumi:#232321; --stone:#6e6b64;
+  --oak:#9a7b56; --ai:#2f455c; --line:#dedad2; --err:#8c3b2e;
+}
+[data-theme="sumi"] {
+  --washi:#1c1d1f; --paper:#26282b; --sumi:#e7e4dc; --stone:#9f9a90;
+  --oak:#c29c70; --ai:#7c9ab8; --line:#3d4045; --err:#e07a6c;
+}
+
 * { margin:0; padding:0; box-sizing:border-box; }
 [hidden] { display:none !important; }
 body {
   min-height:100vh; padding:32px 20px 64px;
   background:var(--washi); color:var(--sumi);
   font:16px/1.6 "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  transition:background .25s ease, color .25s ease;
 }
 h1, h2, h3 {
   font-family:"Hiragino Mincho ProN", "Yu Mincho", "Iowan Old Style", Palatino, Georgia, serif;
@@ -23,8 +33,21 @@ h1, h2, h3 {
 .wrap { max-width:760px; margin:0 auto; display:flex; flex-direction:column; gap:32px; }
 header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid var(--line); padding-bottom:16px; }
 header h1 { font-size:clamp(26px, 5vw, 34px); letter-spacing:.03em; }
-.nav-links { display:flex; gap:16px; align-items:center; font-size:14px; flex-wrap:wrap; }
+.nav-links { display:flex; gap:12px; align-items:center; font-size:14px; flex-wrap:wrap; }
 a.back { color:var(--sumi); text-decoration:none; border-bottom:1px solid var(--stone); }
+
+.theme-switch {
+  display:inline-flex; gap:3px;
+  background:var(--paper); border:1px solid var(--line);
+  border-radius:99px; padding:2px;
+}
+.theme-switch button {
+  padding:3px 9px; font-size:11px; border:0; border-radius:99px;
+  background:transparent; color:var(--stone);
+}
+.theme-switch button[aria-pressed="true"] {
+  background:var(--sumi); color:var(--paper);
+}
 
 .card {
   background:var(--paper); border:1px solid var(--line);
@@ -52,17 +75,15 @@ button.small { padding:5px 12px; font-size:13px; }
 button:disabled { opacity:.5; cursor:wait; }
 button:focus-visible { outline:2px solid var(--ai); outline-offset:3px; }
 
-/* Info-Button im Stil der Hauptseite (Verkaufsshop / Galerie / Hintergrund) */
 button.info-btn {
   font:inherit;
-  padding:11px 28px;
+  padding:8px 18px;
   border-radius:2px;
   border:1px solid var(--line);
   background:transparent;
   color:var(--sumi);
 }
 button.info-btn[aria-expanded="true"] { border-color:var(--sumi); }
-button.info-btn:focus-visible { outline:2px solid var(--ai); outline-offset:5px; }
 
 .status { font-size:14px; color:var(--stone); margin-top:8px; min-height:20px; }
 .status.err { color:var(--err); }
@@ -75,7 +96,6 @@ button.info-btn:focus-visible { outline:2px solid var(--ai); outline-offset:5px;
 .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
 .row input[type="search"] { flex:1; margin-bottom:0; }
 
-/* Info-Panel */
 .info-panel {
   flex-basis:100%;
   padding:14px 16px;
@@ -83,7 +103,6 @@ button.info-btn:focus-visible { outline:2px solid var(--ai); outline-offset:5px;
   font-size:14px;
 }
 
-/* Freunde-Listen */
 .friend-list { list-style:none; display:flex; flex-direction:column; gap:10px; margin-top:12px; }
 .friend-list li {
   display:flex; justify-content:space-between; align-items:center; gap:10px;
@@ -92,7 +111,6 @@ button.info-btn:focus-visible { outline:2px solid var(--ai); outline-offset:5px;
 .friend-list li:last-child { border-bottom:0; }
 .badge { font-size:12px; color:var(--stone); }
 
-/* Feed / Beiträge */
 #feed { display:flex; flex-direction:column; gap:28px; }
 .post-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:12px; }
 .post-author { font-weight:600; }
@@ -110,16 +128,21 @@ button.info-btn:focus-visible { outline:2px solid var(--ai); outline-offset:5px;
 .pawn.voted { background:var(--ai); border-color:var(--ai); color:var(--paper); }
 .pawn.voted svg { fill:currentColor; }
 
-/* Kommentare */
 .comments { margin-top:14px; padding-top:12px; border-top:1px dashed var(--line); }
 .comment-list { list-style:none; display:flex; flex-direction:column; gap:6px; margin-bottom:10px; font-size:14px; }
+.comment-list li { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
 .comment-list strong { font-weight:600; }
+.comment-del {
+  background:none; border:0; padding:0 4px; font-size:14px; line-height:1;
+  color:var(--stone); cursor:pointer;
+}
+.comment-del:hover { color:var(--err); }
 .comment-form { display:flex; gap:8px; }
 .comment-form input { margin-bottom:0; flex:1; font-size:14px; }
 
+.load-more-wrap { text-align:center; margin-top:20px; }
+
 footer { text-align:center; font-size:13px; color:var(--stone); margin-top:24px; }
-.tools { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; }
-.tools .pawn { margin-top:0; }
 .share { display:inline-flex; align-items:center; gap:6px; padding:8px; border:0; border-radius:99px; background:transparent; color:var(--stone); font-size:13px; }
 .share svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; }
 .share:hover { color:var(--ai); background:var(--washi); }
@@ -131,12 +154,17 @@ footer { text-align:center; font-size:13px; color:var(--stone); margin-top:24px;
   <header>
     <h1>Blog</h1>
     <div class="nav-links">
+      <div class="theme-switch" role="group" aria-label="Papier- und Tinten-Design">
+        <button type="button" data-theme-set="washi" aria-pressed="true">Washi</button>
+        <button type="button" data-theme-set="kozo" aria-pressed="false">Kozo</button>
+        <button type="button" data-theme-set="sumi" aria-pressed="false">Sumi</button>
+      </div>
       <span id="whoami"></span>
       <button type="button" id="info-btn" class="info-btn" aria-expanded="false" aria-controls="info-panel">Info</button>
       <a class="back" href="index.html">← Startseite</a>
     </div>
     <div id="info-panel" class="info-panel" hidden>
-      <p>Hier ist sie also, die nächste SocialMedia-Variante, nach der niemand gefragt hat. Vorteile sind: Hier bleibt alles im kleinen Raum - keine Werbung - keine Sicherheitslücken (hoffentlich).</p>
+      <p>Hier ist sie also, die nächste SocialMedia-Variante, nach der niemand gefragt hat. Vorteile sind: Hier bleibt alles im kleinen Raum – keine Werbung – keine Sicherheitslücken (hoffentlich).</p>
     </div>
   </header>
 
@@ -157,7 +185,7 @@ footer { text-align:center; font-size:13px; color:var(--stone); margin-top:24px;
         <label for="post-caption">Bildunterschrift</label>
         <textarea id="post-caption" maxlength="1000" placeholder="Was möchtest du mit deinen Freunden teilen?"></textarea>
         <button id="post-submit" type="submit">Teilen</button>
-        <p class="upload-hint">Formate: JPG, PNG, WebP, GIF, AVIF (im Browser verkleinert). Nur bestätigte Freunde (und du) sehen deine Beiträge. Die Qualität ist bewusst dürftig, damit die Seite kostenfrei bleiben kann – sind eben schwierige Zeiten.</p>
+        <p class="upload-hint">Formate: JPG, PNG, WebP, GIF, AVIF (im Browser verkleinert). Nur bestätigte Freunde (und du) sehen deine Beiträge. Die Qualität ist bewusst dürftig, damit die Seite kostenfrei bleiben kann – sind eben schwierige Zeiten. Für jeden Post gibt es einen zufälligen Vogel für dein Profil.</p>
         <p id="post-status" class="status" role="status"></p>
       </form>
     </section>
@@ -188,6 +216,9 @@ footer { text-align:center; font-size:13px; color:var(--stone); margin-top:24px;
       <h2 style="margin-bottom:16px;">Beiträge</h2>
       <p id="feed-status" class="status" role="status"></p>
       <div id="feed"></div>
+      <div class="load-more-wrap">
+        <button id="load-more" type="button" class="quiet" hidden>Ältere Beiträge laden</button>
+      </div>
     </section>
 
   </main>
@@ -200,8 +231,35 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, addDoc, deleteDoc, updateDoc,
-  collection, query, where, orderBy, getDocs, getCountFromServer, serverTimestamp, limit
+  collection, query, where, orderBy, getDocs, getCountFromServer,
+  serverTimestamp, limit, startAfter, arrayUnion
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+// --- Theme-Umschalter (Washi / Kozo / Sumi-Nacht) ---
+const savedTheme = localStorage.getItem('buntspecht-theme') || 'washi';
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem('buntspecht-theme', t);
+  document.querySelectorAll('[data-theme-set]').forEach(btn => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.themeSet === t));
+  });
+}
+applyTheme(savedTheme);
+document.querySelectorAll('[data-theme-set]').forEach(btn => {
+  btn.addEventListener('click', () => applyTheme(btn.dataset.themeSet));
+});
+
+// --- Die 40 beliebtesten Vögel für die Profil-Sammlung ---
+const BIRDS = [
+  'Adler', 'Amsel', 'Bachstelze', 'Blaumeise', 'Buchfink',
+  'Buntspecht', 'Dompfaff', 'Eichelhäher', 'Eisvogel', 'Elster',
+  'Eule', 'Falke', 'Fasan', 'Flamingo', 'Gans',
+  'Grünfink', 'Habicht', 'Kibitz', 'Kleiber', 'Kohlmeise',
+  'Kolibri', 'Kranich', 'Krähe', 'Kuckuck', 'Lerche',
+  'Möwe', 'Nachtigall', 'Pelikan', 'Pinguin', 'Rabe',
+  'Reiher', 'Rotkehlchen', 'Schwalbe', 'Schwan', 'Specht',
+  'Star', 'Stieglitz', 'Storch', 'Taube', 'Uhu'
+];
 
 const app = initializeApp({
   apiKey: "AIzaSyCTSYRwq9G9inKW-bEnLC90I19J4oTTkp8",
@@ -218,17 +276,16 @@ const db = getFirestore(app);
 const $ = id => document.getElementById(id);
 const pawnSvg = '<svg viewBox="0 0 24 30" aria-hidden="true"><circle cx="12" cy="6.5" r="4.5"/><path d="M7 12h10v2.5h-2.5c0 4 1.5 7 3.5 8.5H6c2-1.5 3.5-4.5 3.5-8.5H7zM4 24h16v4H4z"/></svg>';
 
-// Teilen: Systemmenü am Handy, sonst direkt WhatsApp
 function shareButton(hash, page) {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'share'; b.title = 'Teilen';
-  b.setAttribute('aria-label', 'Link zu diesem Bild teilen');
+  b.setAttribute('aria-label', 'Link zu diesem Beitrag teilen');
   b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.6 6.8-4.2M8.6 13.4l6.8 4.2"/></svg>';
   b.onclick = async () => {
     const url = new URL(page, location.href);
     url.hash = hash;
     if (navigator.share) {
-      try { await navigator.share({ title:'Dr. Buntspecht', url:url.href }); } catch { /* abgebrochen */ }
+      try { await navigator.share({ title:'Dr. Buntspecht', url:url.href }); } catch {}
     } else {
       window.open(`https://wa.me/?text=${encodeURIComponent(url.href)}`, '_blank', 'noopener');
     }
@@ -237,7 +294,6 @@ function shareButton(hash, page) {
 }
 
 const FEED_LIMIT = 25;
-
 const pairId = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
 const formatDate = ts => ts?.toDate ? ts.toDate().toLocaleString('de-DE', { dateStyle:'medium', timeStyle:'short' }) : '';
 
@@ -245,8 +301,8 @@ let me = null;
 let myName = '';
 let friendIds = [];
 let allRelations = new Map();
+let lastPostDoc = null;
 
-// --- Info-Button ---
 $('info-btn').addEventListener('click', () => {
   const panel = $('info-panel');
   panel.hidden = !panel.hidden;
@@ -281,11 +337,10 @@ onAuthStateChanged(auth, async user => {
 
 async function refreshAll() {
   await loadFriendships();
-  await loadFeed();
+  await loadFeed(true);
   await showShared();
 }
 
-// Geteilten Beitrag hervorheben: blog.html#post=ID
 async function showShared() {
   const id = location.hash.match(/^#post=([\w-]+)$/)?.[1];
   if (!id) return;
@@ -298,7 +353,7 @@ async function showShared() {
         card = await renderPost(id, data);
         $('feed').prepend(card);
       }
-    } catch { /* keine Berechtigung */ }
+    } catch {}
   }
   if (card) { card.classList.add('shared'); card.scrollIntoView({ block:'center' }); }
   else {
@@ -307,7 +362,6 @@ async function showShared() {
   }
 }
 
-// --- 1. Freundschaften laden ---
 async function loadFriendships() {
   const q = query(collection(db, 'friendships'), where('users', 'array-contains', me.uid));
   const snap = await getDocs(q);
@@ -387,7 +441,6 @@ async function loadFriendships() {
   }
 }
 
-// --- 2. Freundessuche ---
 $('search-form').addEventListener('submit', async e => {
   e.preventDefault();
   const term = $('search-input').value.trim().toLowerCase();
@@ -454,7 +507,6 @@ $('search-form').addEventListener('submit', async e => {
   }
 });
 
-// --- Bild im Browser verkleinern (für Firestore-Dokumentlimit) ---
 function compressImage(file, maxSide = 900, quality = 0.72) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -486,7 +538,7 @@ function compressImage(file, maxSide = 900, quality = 0.72) {
   });
 }
 
-// --- 3. Neuen Beitrag direkt in Firestore speichern ---
+// --- Beitrag speichern + zufälligen Vogel ins Profil legen ---
 $('post-form').addEventListener('submit', async e => {
   e.preventDefault();
   const file = $('post-file').files[0];
@@ -508,17 +560,27 @@ $('post-form').addEventListener('submit', async e => {
       throw new Error('Das Bild ist selbst verkleinert zu groß für Firestore.');
     }
 
+    const awardedBird = BIRDS[Math.floor(Math.random() * BIRDS.length)];
+
     await addDoc(collection(db, 'posts'), {
       authorId: me.uid,
       authorName: myName,
       caption,
       imageData,
+      bird: awardedBird,
       createdAt: serverTimestamp()
     });
 
+    try {
+      await setDoc(doc(db, 'users', me.uid), {
+        birds: arrayUnion(awardedBird),
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+    } catch {}
+
     $('post-form').reset();
-    status.textContent = 'Beitrag wurde geteilt.';
-    await loadFeed();
+    status.textContent = `Beitrag wurde geteilt – du hast einen Vogel erhalten: ${awardedBird}.`;
+    await loadFeed(true);
   } catch (err) {
     status.classList.add('err');
     status.textContent = 'Speichern fehlgeschlagen: ' + err.message;
@@ -526,40 +588,62 @@ $('post-form').addEventListener('submit', async e => {
   btn.disabled = false;
 });
 
-// --- 4. Feed laden (eigene Beiträge + Freunde, max. 25) ---
-async function loadFeed() {
+// --- Feed mit Nachladen (startAfter) ---
+async function loadFeed(reset = false) {
   const feed = $('feed');
   const status = $('feed-status');
-  feed.replaceChildren();
-  status.classList.remove('err');
-  status.textContent = 'Beiträge werden geladen …';
+  const moreBtn = $('load-more');
+
+  if (reset) {
+    feed.replaceChildren();
+    lastPostDoc = null;
+    moreBtn.hidden = true;
+    status.classList.remove('err');
+    status.textContent = 'Beiträge werden geladen …';
+  } else {
+    moreBtn.disabled = true;
+    moreBtn.textContent = 'Wird geladen …';
+  }
 
   try {
     const visibleIds = [me.uid, ...friendIds].slice(0, 30);
-    const q = query(
+    const parts = [
       collection(db, 'posts'),
       where('authorId', 'in', visibleIds),
-      orderBy('createdAt', 'desc'),
-      limit(FEED_LIMIT)
-    );
-    const snap = await getDocs(q);
-    if (snap.empty) {
+      orderBy('createdAt', 'desc')
+    ];
+    if (!reset && lastPostDoc) parts.push(startAfter(lastPostDoc));
+    parts.push(limit(FEED_LIMIT));
+
+    const snap = await getDocs(query(...parts));
+    if (reset && snap.empty) {
       status.textContent = 'Noch keine Beiträge vorhanden. Teile das erste Bild!';
+      moreBtn.hidden = true;
       return;
     }
-    status.textContent = '';
+
+    if (reset) status.textContent = '';
     for (const d of snap.docs) {
-      feed.append(await renderPost(d.id, d.data()));
+      if (!$(`post-${d.id}`)) feed.append(await renderPost(d.id, d.data()));
     }
+
+    if (snap.docs.length > 0) lastPostDoc = snap.docs[snap.docs.length - 1];
+    moreBtn.hidden = snap.docs.length < FEED_LIMIT;
   } catch (err) {
     status.classList.add('err');
     status.textContent = 'Beiträge konnten nicht geladen werden: ' + err.message;
+  } finally {
+    moreBtn.disabled = false;
+    moreBtn.textContent = 'Ältere Beiträge laden';
   }
 }
+
+$('load-more').addEventListener('click', () => loadFeed(false));
 
 async function renderPost(postId, data) {
   const card = document.createElement('article');
   card.className = 'card';
+  card.id = `post-${postId}`;
 
   const head = document.createElement('div');
   head.className = 'post-head';
@@ -590,7 +674,6 @@ async function renderPost(postId, data) {
   actions.className = 'actions';
   const likeBtn = await createLikeButton(postId);
   actions.append(likeBtn, shareButton(`post=${postId}`, 'blog.html'));
-  card.id = `post-${postId}`;
 
   if (data.authorId === me.uid) {
     const del = document.createElement('button');
@@ -644,6 +727,7 @@ async function createLikeButton(postId) {
   return b;
 }
 
+// --- Kommentare inkl. Löschen eigener Kommentare ---
 async function createCommentsSection(postId) {
   const box = document.createElement('div');
   box.className = 'comments';
@@ -657,9 +741,27 @@ async function createCommentsSection(postId) {
     for (const c of snap.docs) {
       const cd = c.data();
       const li = document.createElement('li');
+      const textWrap = document.createElement('span');
       const strong = document.createElement('strong');
       strong.textContent = `${cd.authorName}: `;
-      li.append(strong, document.createTextNode(cd.text));
+      textWrap.append(strong, document.createTextNode(cd.text));
+      li.append(textWrap);
+
+      if (cd.authorId === me.uid) {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'comment-del';
+        del.title = 'Kommentar löschen';
+        del.setAttribute('aria-label', 'Eigenen Kommentar löschen');
+        del.textContent = '×';
+        del.onclick = async () => {
+          if (!confirm('Kommentar löschen?')) return;
+          await deleteDoc(doc(db, 'posts', postId, 'comments', c.id));
+          li.remove();
+        };
+        li.append(del);
+      }
+
       list.append(li);
     }
   };
