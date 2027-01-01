@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="de" data-theme="washi">
 <head>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ebe8e1'/%3E%3Cpath d='M12 38 L28 32 L44 28 L58 32 L43 37 L28 42 Z' fill='%23292927'/%3E%3Cpath d='M25 33 Q36 13 48 22 Q39 27 33 34 Z' fill='%23292927'/%3E%3Cpath d='M28 29 Q36 19 43 23' stroke='%23f6f4ef' stroke-width='2.4' fill='none' stroke-dasharray='4 3'/%3E%3Ccircle cx='44' cy='27' r='6.5' fill='%23292927'/%3E%3Cpath d='M41 23 Q44 18 47 23' fill='%23b83b2a'/%3E%3Ccircle cx='46' cy='26' r='1.6' fill='%23f6f4ef'/%3E%3C/svg%3E">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dr. Buntspecht – Mainz</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ebe8e1'/%3E%3Cpath d='M12 38 L28 32 L44 28 L58 32 L43 37 L28 42 Z' fill='%23292927'/%3E%3Cpath d='M25 33 Q36 13 48 22 Q39 27 33 34 Z' fill='%23292927'/%3E%3Cpath d='M28 29 Q36 19 43 23' stroke='%23f6f4ef' stroke-width='2.4' fill='none' stroke-dasharray='4 3'/%3E%3Ccircle cx='44' cy='27' r='6.5' fill='%23292927'/%3E%3Cpath d='M41 23 Q44 18 47 23' fill='%23b83b2a'/%3E%3Ccircle cx='46' cy='26' r='1.6' fill='%23f6f4ef'/%3E%3C/svg%3E">
 <style>
 :root, [data-theme="washi"] {
   --washi:#ebe8e1; --paper:#f6f4ef; --sumi:#292927; --stone:#66635c;
@@ -54,21 +54,45 @@ header p { color:var(--stone); text-align:center; }
 /* Fliegender Buntspecht (Easter Egg) */
 .flying-bird {
   position:fixed;
-  top:22%;
-  left:-120px;
-  width:92px;
-  height:56px;
+  top:18%;
+  left:-220px;
+  width:185px;
+  height:115px;
   pointer-events:none;
   z-index:9999;
-  animation:flyAcross 1.05s cubic-bezier(.35,.05,.65,.95) forwards;
+  filter:drop-shadow(0 6px 10px rgba(0,0,0,.22));
+  animation:flyAcross 3.2s cubic-bezier(.32,.08,.68,.92) forwards;
+}
+.bird-wing-front {
+  transform-box:fill-box;
+  transform-origin:15% 92%;
+  animation:wingFlapFront .28s ease-in-out infinite alternate;
+}
+.bird-wing-back {
+  transform-box:fill-box;
+  transform-origin:85% 90%;
+  animation:wingFlapBack .28s ease-in-out -.14s infinite alternate;
+}
+@keyframes wingFlapFront {
+  0%   { transform:rotate(-24deg) scaleY(.82); }
+  100% { transform:rotate(28deg) scaleY(1.12); }
+}
+@keyframes wingFlapBack {
+  0%   { transform:rotate(20deg) scaleY(.85); }
+  100% { transform:rotate(-24deg) scaleY(1.08); }
 }
 @keyframes flyAcross {
-  0%   { transform:translateX(0) translateY(10px) rotate(-6deg); opacity:0; }
-  12%  { opacity:1; }
-  35%  { transform:translateX(35vw) translateY(-18px) rotate(4deg); }
-  65%  { transform:translateX(70vw) translateY(8px) rotate(-5deg); }
-  88%  { opacity:1; }
-  100% { transform:translateX(calc(100vw + 180px)) translateY(-12px) rotate(2deg); opacity:0; }
+  0%   { transform:translateX(0) translateY(45px) rotate(-14deg) scale(.92); opacity:0; }
+  8%   { opacity:1; }
+  22%  { transform:translateX(22vw) translateY(-55px) rotate(12deg) scale(1.06); }
+  38%  { transform:translateX(40vw) translateY(65px) rotate(-16deg) scale(.98); }
+  56%  { transform:translateX(58vw) translateY(-70px) rotate(14deg) scale(1.08); }
+  74%  { transform:translateX(76vw) translateY(40px) rotate(-10deg) scale(1); }
+  90%  { opacity:1; }
+  100% { transform:translateX(calc(100vw + 280px)) translateY(-30px) rotate(6deg) scale(.95); opacity:0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .bird-wing-front, .bird-wing-back { animation:none; }
 }
 
 main {
@@ -319,27 +343,52 @@ document.querySelectorAll('[data-theme-set]').forEach(btn => {
   btn.addEventListener('click', () => applyTheme(btn.dataset.themeSet));
 });
 
-// --- Easter Egg: Buntspecht gleitet für 1 Sekunde durch die Website ---
+// --- Easter Egg: Buntspecht segelt detailreich, wild & mit Flügelschlag durch die Website ---
 document.getElementById('brand-trigger').addEventListener('click', () => {
   const existing = document.querySelector('.flying-bird');
   if (existing) existing.remove();
 
   const bird = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  bird.setAttribute('viewBox', '0 0 100 60');
+  bird.setAttribute('viewBox', '0 0 140 90');
   bird.setAttribute('class', 'flying-bird');
   bird.setAttribute('aria-hidden', 'true');
   bird.innerHTML = `
-    <path d="M8 34 L28 28 L52 24 L74 26 L94 28 L76 33 L54 36 L26 38 Z" fill="#292927"/>
-    <path d="M36 27 Q48 6 70 14 Q56 20 48 28 Z" fill="#292927"/>
-    <path d="M40 24 Q50 14 62 17" stroke="#f6f4ef" stroke-width="2.2" fill="none" stroke-dasharray="4 3"/>
-    <circle cx="71" cy="23" r="6" fill="#292927"/>
-    <path d="M68 20 Q71 16 74 20" fill="#b83b2a"/>
-    <circle cx="73" cy="22" r="1.4" fill="#f6f4ef"/>
-    <path d="M18 35 L32 34 L26 42 Z" fill="#b83b2a"/>
-    <path d="M77 25 L96 27 L77 29 Z" fill="#66635c"/>
+    <!-- Hinterer Flügel -->
+    <g class="bird-wing-back">
+      <path d="M52 40 Q32 8 10 22 Q24 38 44 46 Z" fill="#1e1e1c"/>
+      <path d="M40 24 L26 28 M36 30 L20 33 M32 36 L18 37" stroke="#f6f4ef" stroke-width="2.4" stroke-linecap="round"/>
+    </g>
+
+    <!-- Schwanz mit rotem Steißfleck -->
+    <path d="M12 52 L38 45 L34 60 L10 62 Z" fill="#1e1e1c"/>
+    <path d="M14 55 L26 53 M12 59 L25 57" stroke="#f6f4ef" stroke-width="1.8"/>
+    <path d="M26 56 L42 52 L36 62 Z" fill="#b83b2a"/>
+
+    <!-- Körper (weiß-cremiger Bauch, schwarzer Rücken) -->
+    <path d="M30 48 Q58 34 94 38 Q100 44 92 52 Q64 62 34 55 Z" fill="#f6f4ef" stroke="#292927" stroke-width="1.2"/>
+    <path d="M34 46 Q62 33 95 38 Q78 44 54 47 Z" fill="#292927"/>
+
+    <!-- Vorderer Flügel mit typischer Buntspecht-Bänderung -->
+    <g class="bird-wing-front">
+      <path d="M48 44 Q62 8 92 18 Q76 36 64 46 Z" fill="#292927"/>
+      <ellipse cx="64" cy="33" rx="10" ry="5" transform="rotate(-24 64 33)" fill="#f6f4ef"/>
+      <path d="M58 22 L76 19 M54 27 L73 24 M52 38 L66 36" stroke="#f6f4ef" stroke-width="2.2" stroke-linecap="round"/>
+    </g>
+
+    <!-- Kopf mit roter Kappe, weißer Wange & schwarzem Zügel -->
+    <circle cx="98" cy="36" r="10.5" fill="#f6f4ef" stroke="#292927" stroke-width="1.2"/>
+    <path d="M88 33 Q97 22 108 32 Q99 30 90 35 Z" fill="#292927"/>
+    <path d="M89 31 Q95 23 102 27" fill="#b83b2a"/>
+    <path d="M90 37 Q98 41 107 38" stroke="#292927" stroke-width="2.2" fill="none"/>
+    <circle cx="101.5" cy="34" r="1.9" fill="#1e1e1c"/>
+    <circle cx="102.1" cy="33.4" r="0.6" fill="#ffffff"/>
+
+    <!-- Spitzer Meißelschnabel -->
+    <path d="M107 34 L132 37 L107 41 Z" fill="#5e5b54"/>
+    <path d="M107 37.5 L130 37" stroke="#292927" stroke-width="0.9"/>
   `;
   document.body.append(bird);
-  setTimeout(() => bird.remove(), 1100);
+  setTimeout(() => bird.remove(), 3300);
 });
 
 const views = {
