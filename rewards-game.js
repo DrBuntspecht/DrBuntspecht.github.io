@@ -155,11 +155,255 @@ export async function fetchLeaderboard(db) {
   const snap = await getDocs(query(collection(db, 'leaderboard'), orderBy('bestScore', 'desc'), limit(10)));
   return snap.docs.map((d, i) => ({ rank: i + 1, ...d.data() }));
 }
-
 export function mountSprintGame(container, { db, uid, userName, vehicles, activeVehicle, onSelectVehicle, onFinish }) {
   const owned = new Set(vehicles?.length ? vehicles : ['rostlaube']);
   let selectedId = owned.has(activeVehicle) ? activeVehicle : [...owned][0];
 
+  container.innerHTML = `
+    <div class="race-top">
+      <div>
+        <strong>Buntspecht-Sprint</strong>
+        <p class="race-sub"><span id="race-bonus"></span></p>
+      </div>
+      <div class="race-hud">
+        <span>Punkte: <b id="race-score">0</b></span>
+        <span>Siegchance: <b id="race-winchance">50%</b></span>
+      </div>
+    </div>
+    <div id="race-garage" class="race-garage" aria-label="Garage"></div>
+    <div class="race-stage">
+      <canvas id="race-canvas" width="680" height="240"></canvas>
+      <div id="race-overlay" class="race-overlay">
+        <div id="race-msg">Bereit für den Start?</div>
+        <button type="button" id="race-start">Rennen starten</button>
+      </div>
+    </div>
+    <div class="race-controls" aria-label="Touch-Steuerung">
+      <button type="button" id="race-up" class="quiet race-pad-btn">↑ Spur hoch</button>
+      <button type="button" id="race-jump" class="race-pad-btn">✦ Sprung</button>
+      <button type="button" id="race-down" class="quiet race-pad-btn">↓ Spur runter</button>
+    </div>
+    <div class="race-board-wrap">
+      <h3>Leaderboard</h3>
+      <ol id="race-board" class="race-board"></ol>
+    </div>
+  `;
+
+  const garage = container.querySelector('#race-garage');
+  const canvas = container.querySelector('#race-canvas');
+  const ctx = canvas.getContext('2d');
+  const overlay = container.querySelector('#race-overlay');
+  const msgEl = container.querySelector('#race-msg');
+  const startBtn = container.querySelector('#race-start');
+  const upBtn = container.querySelector('#race-up');
+  const downBtn = container.querySelector('#race-down');
+  const jumpBtn = container.querySelector('#race-jump');
+  const scoreEl = container.querySelector('#race-score');
+  const bonusEl = container.querySelector('#race-bonus');
+  const winEl = container.querySelector('#race-winchance');
+  const boardEl = container.querySelector('#race-board');
+
+  const getVehicle = id => VEHICLES.find(v => v.id === id) || VEHICLES[0];
+
+  const renderGarage = () => {
+    const v = getVehicle(selectedId);
+    const totalBonus = [...owned].reduce((sum, id) => sum + getVehicle(id).bonus, 0);
+    const winChance = Math.min(92, Math.round((0.5 + totalBonus * 1.4 + v.bonus) * 100));
+    bonusEl.textContent = `Aktiv: ${v.name} (${v.tag})`;
+    winEl.textContent = `${winChance}%`;
+
+    garage.replaceChildren(...VEHICLES.map(item => {
+      const unlocked = owned.has(item.id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `garage-item ${unlocked ? '' : 'locked'} ${item.id === selectedId ? 'active' : ''}`;
+      btn.disabled = !unlocked;
+      btn.innerHTML = `${vehicleSvg(item)}<span>${unlocked ? item.name : 'Gesperrt'}</span><small>${unlocked ? item.tag : 'Bonus'}</small>`;
+      btn.onclick = () => {
+        selectedId = item.id;
+        onSelectVehicle?.(item.id);
+        renderGarage();
+      };
+      return btn;
+    }));
+    return { v, winChance };
+  };
+
+  const refreshBoard = async () => {
+    if (!db) return;
+    try {
+      const rows = await fetchLeaderboard(db);
+      boardEl.replaceChildren(...rows.map(r => {
+        const li = document.createElement('li');
+        const rv = getVehicle(r.vehicleId);
+        li.textContent = `#${r.rank} ${r.name} – ${r.bestScore} Pkt (${rv.name}, ${r.wins || 0} Siege)`;
+        return li;
+      }));
+    } catch {
+      boardEl.innerHTML = '<li>Leaderboard aktuell nicht verfügbar.</li>';
+    }
+  };
+
+  let raf = null;
+  let running = false;
+  let lane = 1; // 0 = oben, 1 = mitte, 2 = unten
+  let jump = 0;
+  let score = 0;
+  let speed = 5.2;
+  let obstacles = [];
+  let rivalX = 80;
+  let frameCount = 0;
+
+  const moveLane = delta => {
+    if (!running) return;
+    lane = Math.max(0, Math.min(2, lane + delta));
+  };
+
+  const triggerJump = () => {
+    if (!running || jump > 1) return;
+    jump = 16;
+  };
+
+  const onCanvasPointer = e => {
+    if (!running) return;
+    const rect = canvas.getBoundingClientRect();
+    const relY = (e.clientY - rect.top) / rect.height;
+    if (relY < 0.35) moveLane(-1);
+    else if (relY > 0.65) moveLane(1);
+    else triggerJump();
+  };
+
+  const onKey = e => {
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); moveLane(-1); }
+    else if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); moveLane(1); }
+    else if (e.code === 'Space') { e.preventDefault(); triggerJump(); }
+  };
+
+  upBtn.addEventListener('pointerdown', e => { e.preventDefault(); moveLane(-1); });
+  downBtn.addEventListener('pointerdown', e => { e.preventDefault(); moveLane(1); });
+  jumpBtn.addEventListener('pointerdown', e => { e.preventDefault(); triggerJump(); });
+  canvas.addEventListener('pointerdown', onCanvasPointer);
+  window.addEventListener('keydown', onKey);
+
+  const startRace = () => {
+    const { v, winChance } = renderGarage();
+    running = true;
+    lane = 1;
+    jump = 0;
+    score = 0;
+    speed = 5.4 + v.bonus * 35;
+    obstacles = [];
+    rivalX = 95;
+    frameCount = 0;
+    overlay.hidden = true;
+
+    const loop = () => {
+      if (!running) return;
+      frameCount += 1;
+      speed += 0.0028;
+      score += 0.22 * (1 + v.bonus * 4);
+      scoreEl.textContent = Math.floor(score);
+
+      const rivalPush = (Math.random() - (winChance / 100) * 0.54) * 1.4;
+      rivalX = Math.max(40, Math.min(canvas.width - 130, rivalX + rivalPush));
+
+      if (frameCount % 46 === 0) {
+        obstacles.push({
+          x: canvas.width + 20,
+          lane: Math.floor(Math.random() * 3),
+          type: Math.random() < 0.25 ? 'coin' : 'rock'
+        });
+      }
+
+      ctx.fillStyle = '#26282b';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const laneH = canvas.height / 3;
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#2f3237' : '#2a2c31';
+        ctx.fillRect(0, i * laneH, canvas.width, laneH);
+        ctx.strokeStyle = 'rgba(231,228,220,.14)';
+        ctx.setLineDash([16, 14]);
+        ctx.beginPath();
+        ctx.moveTo(0, (i + 1) * laneH);
+        ctx.lineTo(canvas.width, (i + 1) * laneH);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      const playerX = 120;
+      const playerY = lane * laneH + laneH / 2 - jump;
+      let crashed = false;
+
+      obstacles = obstacles.filter(o => {
+        o.x -= speed;
+        const oy = o.lane * laneH + laneH / 2;
+        if (o.type === 'coin') {
+          ctx.fillStyle = '#e5b54a';
+          ctx.beginPath();
+          ctx.arc(o.x, oy, 10, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = '#b83b2a';
+          ctx.fillRect(o.x - 16, oy - 14, 32, 28);
+        }
+
+        if (Math.abs(o.x - playerX) < 30 && o.lane === lane && jump < 10) {
+          if (o.type === 'coin') {
+            score += 35;
+            return false;
+          }
+          crashed = true;
+        }
+        return o.x > -40;
+      });
+
+      ctx.fillStyle = '#7c9ab8';
+      ctx.fillRect(rivalX, 0 * laneH + laneH / 2 - 11, 44, 22);
+
+      ctx.fillStyle = v.color;
+      ctx.fillRect(playerX - 24, playerY - 12, 48, 24);
+      ctx.fillStyle = '#f6f4ef';
+      ctx.fillRect(playerX + 6, playerY - 6, 12, 6);
+
+      if (jump > 0) jump -= 0.85;
+
+      if (crashed || score >= 600) {
+        running = false;
+        const won = !crashed || Math.random() * 100 < winChance;
+        const finalScore = Math.floor(score + (won ? 120 : 0));
+        scoreEl.textContent = finalScore;
+        msgEl.textContent = won
+          ? `Sieg! ${finalScore} Punkte mit ${v.name}.`
+          : `Crash bei ${finalScore} Punkten – nächster Lauf!`;
+        startBtn.textContent = 'Nochmal fahren';
+        overlay.hidden = false;
+
+        if (db && uid) {
+          saveRaceScore(db, uid, userName, selectedId, finalScore, won).then(refreshBoard);
+        }
+        onFinish?.({ score: finalScore, won, vehicle: v });
+        return;
+      }
+
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+  };
+
+  startBtn.addEventListener('click', startRace);
+  renderGarage();
+  refreshBoard();
+
+  return () => {
+    running = false;
+    if (raf) cancelAnimationFrame(raf);
+    upBtn.removeEventListener('pointerdown', moveLane);
+    downBtn.removeEventListener('pointerdown', moveLane);
+    jumpBtn.removeEventListener('pointerdown', triggerJump);
+    canvas.removeEventListener('pointerdown', onCanvasPointer);
+    window.removeEventListener('keydown', onKey);
+  };
+}
   container.innerHTML = `
     <div class="race-top">
       <div>
