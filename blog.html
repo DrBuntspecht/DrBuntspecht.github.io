@@ -118,6 +118,12 @@ button.info-btn:focus-visible { outline:2px solid var(--ai); outline-offset:5px;
 .comment-form input { margin-bottom:0; flex:1; font-size:14px; }
 
 footer { text-align:center; font-size:13px; color:var(--stone); margin-top:24px; }
+.tools { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; }
+.tools .pawn { margin-top:0; }
+.share { display:inline-flex; align-items:center; gap:6px; padding:8px; border:0; border-radius:99px; background:transparent; color:var(--stone); font-size:13px; }
+.share svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; }
+.share:hover { color:var(--ai); background:var(--washi); }
+.shared { outline:2px solid var(--oak); outline-offset:6px; }
 </style>
 </head>
 <body>
@@ -212,6 +218,24 @@ const db = getFirestore(app);
 const $ = id => document.getElementById(id);
 const pawnSvg = '<svg viewBox="0 0 24 30" aria-hidden="true"><circle cx="12" cy="6.5" r="4.5"/><path d="M7 12h10v2.5h-2.5c0 4 1.5 7 3.5 8.5H6c2-1.5 3.5-4.5 3.5-8.5H7zM4 24h16v4H4z"/></svg>';
 
+// Teilen: Systemmenü am Handy, sonst direkt WhatsApp
+function shareButton(hash, page) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'share'; b.title = 'Teilen';
+  b.setAttribute('aria-label', 'Link zu diesem Bild teilen');
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.6 6.8-4.2M8.6 13.4l6.8 4.2"/></svg>';
+  b.onclick = async () => {
+    const url = new URL(page, location.href);
+    url.hash = hash;
+    if (navigator.share) {
+      try { await navigator.share({ title:'Dr. Buntspecht', url:url.href }); } catch { /* abgebrochen */ }
+    } else {
+      window.open(`https://wa.me/?text=${encodeURIComponent(url.href)}`, '_blank', 'noopener');
+    }
+  };
+  return b;
+}
+
 const FEED_LIMIT = 25;
 
 const pairId = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
@@ -231,6 +255,7 @@ $('info-btn').addEventListener('click', () => {
 
 onAuthStateChanged(auth, async user => {
   if (!user) {
+    if (/^#post=[\w-]+$/.test(location.hash)) sessionStorage.setItem('ziel', location.hash);
     $('gate').hidden = false;
     $('app').hidden = true;
     return;
@@ -257,6 +282,29 @@ onAuthStateChanged(auth, async user => {
 async function refreshAll() {
   await loadFriendships();
   await loadFeed();
+  await showShared();
+}
+
+// Geteilten Beitrag hervorheben: blog.html#post=ID
+async function showShared() {
+  const id = location.hash.match(/^#post=([\w-]+)$/)?.[1];
+  if (!id) return;
+  let card = $(`post-${id}`);
+  if (!card) {
+    try {
+      const snap = await getDoc(doc(db, 'posts', id));
+      const data = snap.data();
+      if (data && (data.authorId === me.uid || friendIds.includes(data.authorId))) {
+        card = await renderPost(id, data);
+        $('feed').prepend(card);
+      }
+    } catch { /* keine Berechtigung */ }
+  }
+  if (card) { card.classList.add('shared'); card.scrollIntoView({ block:'center' }); }
+  else {
+    $('feed-status').textContent = 'Dieser Beitrag ist nicht verfügbar. Du siehst nur Beiträge von Freunden.';
+    $('feed-status').scrollIntoView({ block:'center' });
+  }
 }
 
 // --- 1. Freundschaften laden ---
@@ -541,7 +589,8 @@ async function renderPost(postId, data) {
   const actions = document.createElement('div');
   actions.className = 'actions';
   const likeBtn = await createLikeButton(postId);
-  actions.append(likeBtn);
+  actions.append(likeBtn, shareButton(`post=${postId}`, 'blog.html'));
+  card.id = `post-${postId}`;
 
   if (data.authorId === me.uid) {
     const del = document.createElement('button');
