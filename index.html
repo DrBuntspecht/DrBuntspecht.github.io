@@ -109,6 +109,12 @@ figcaption { margin-top:8px; font-size:14px; color:var(--stone); }
 #contact { margin-top:32px; padding-top:24px; border-top:1px solid var(--line); max-width:440px; }
 #contact textarea { width:100%; min-height:100px; margin-bottom:18px; padding:8px; font:inherit; background:transparent; border:1px solid var(--stone); }
 #contact .honey { display:none; }
+.tools { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; }
+.tools .pawn { margin-top:0; }
+.share { display:inline-flex; align-items:center; gap:6px; padding:8px; border:0; border-radius:99px; background:transparent; color:var(--stone); font-size:13px; }
+.share svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; }
+.share:hover { color:var(--ai); background:var(--washi); }
+.shared { outline:2px solid var(--oak); outline-offset:6px; }
 </style>
 </head>
 <body>
@@ -264,7 +270,11 @@ async function openView(key) {
       img.loading = 'lazy';
       const caption = document.createElement('figcaption');
       caption.textContent = data.texte?.[file.name] || view.caption;
-      figure.append(img, caption, pawnButton(`${view.folder}/${file.name}`));
+      const tools = document.createElement('div');
+      tools.className = 'tools';
+      tools.append(pawnButton(`${view.folder}/${file.name}`), shareButton(`bild=${key}/${encodeURIComponent(file.name)}`, 'index.html'));
+      figure.dataset.file = file.name;
+      figure.append(img, caption, tools);
       return figure;
     }));
   } catch {
@@ -302,6 +312,34 @@ function pawnButton(path) {
   });
   return b;
 }
+
+// Teilen: Systemmenü am Handy, sonst direkt WhatsApp
+function shareButton(hash, page) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'share'; b.title = 'Teilen';
+  b.setAttribute('aria-label', 'Link zu diesem Bild teilen');
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.6 6.8-4.2M8.6 13.4l6.8 4.2"/></svg>';
+  b.onclick = async () => {
+    const url = new URL(page, location.href);
+    url.hash = hash;
+    if (navigator.share) {
+      try { await navigator.share({ title:'Dr. Buntspecht', url:url.href }); } catch { /* abgebrochen */ }
+    } else {
+      window.open(`https://wa.me/?text=${encodeURIComponent(url.href)}`, '_blank', 'noopener');
+    }
+  };
+  return b;
+}
+
+// Geteilten Link öffnen: index.html#bild=galerie/foto.jpg
+window.openShared = async () => {
+  const match = location.hash.match(/^#bild=(shop|galerie|hintergrund)\/(.+)$/);
+  if (!match) return;
+  await openView(match[1]);
+  const name = decodeURIComponent(match[2]);
+  const figure = [...byId('view-grid').children].find(f => f.dataset.file === name);
+  if (figure) { figure.classList.add('shared'); figure.scrollIntoView({ block:'center' }); }
+};
 
 // Nachricht versenden, ohne die Seite zu verlassen
 byId('contact').addEventListener('submit', async event => {
@@ -393,7 +431,16 @@ async function syncUserProfile(user, explicitName) {
   } catch { /* Profil-Sync blockiert die Anzeige nicht */ }
 }
 
+let geteiltGeoeffnet = false;
 onAuthStateChanged(auth, user => {
+  // Nach der Anmeldung zurück zum geteilten Blogbeitrag
+  const ziel = sessionStorage.getItem('ziel');
+  if (user && /^#post=[\w-]+$/.test(ziel || '')) {
+    sessionStorage.removeItem('ziel');
+    location.href = 'blog.html' + ziel;
+    return;
+  }
+  if (!geteiltGeoeffnet) { geteiltGeoeffnet = true; window.openShared(); }
   form.hidden = !!user;
   $('account').hidden = !user;
   $('submit').disabled = false;
