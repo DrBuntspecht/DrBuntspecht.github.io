@@ -189,37 +189,56 @@ footer { text-align:center; font-size:13px; color:var(--stone); margin-top:24px;
 @keyframes birdFloat { 0%, 100% { transform:translateY(0) rotate(-3deg); } 50% { transform:translateY(-8px) rotate(4deg); } }
 @keyframes celebrationBar { from { transform:scaleX(1); } to { transform:scaleX(0); } }
 
-/* Sprint-Dialog & Garage */
+/* Sprint-Dialog & Garage (mobil-optimiert) */
 dialog {
-  position:relative; margin:auto; width:min(760px, calc(100% - 24px)); max-height:88vh;
-  padding:24px; border:1px solid var(--line); border-radius:4px;
+  position:relative; margin:auto; width:min(760px, calc(100% - 16px)); max-height:92dvh;
+  overflow-y:auto; overscroll-behavior:contain;
+  padding:18px; border:1px solid var(--line); border-radius:4px;
   background:var(--paper); color:var(--sumi);
 }
 dialog::backdrop { background:rgba(0,0,0,.6); }
-.dialog-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
-.close-btn { width:34px; height:34px; padding:0; font-size:22px; line-height:1; background:transparent; color:var(--stone); border-color:transparent; }
-.race-top { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
-.race-sub { font-size:13px; color:var(--stone); }
-.race-hud { display:flex; gap:14px; font-size:14px; align-items:center; }
-.race-garage { display:grid; grid-template-columns:repeat(auto-fill, minmax(112px, 1fr)); gap:8px; margin-bottom:14px; }
-.garage-item {
-  display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 6px;
-  font-size:11px; background:var(--washi); color:var(--sumi); border:1px solid var(--line);
+.dialog-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; position:sticky; top:-18px; background:var(--paper); padding:4px 0 8px; z-index:2; }
+.close-btn { width:36px; height:36px; padding:0; font-size:22px; line-height:1; background:transparent; color:var(--stone); border-color:transparent; }
+.race-top { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+.race-sub { font-size:12px; color:var(--stone); }
+.race-hud { display:flex; gap:12px; font-size:13px; align-items:center; }
+
+/* Horizontales Scroll-Regal auf Smartphones, Grid auf Desktop */
+.race-garage {
+  display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:12px;
+  scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch;
 }
-.garage-item svg { width:42px; height:24px; }
+.garage-item {
+  flex:0 0 98px; scroll-snap-align:start;
+  display:flex; flex-direction:column; align-items:center; gap:3px; padding:7px 6px;
+  font-size:11px; line-height:1.15; background:var(--washi); color:var(--sumi); border:1px solid var(--line);
+}
+.garage-item svg { width:40px; height:22px; }
 .garage-item.active { border-color:var(--ai); box-shadow:0 0 0 1px var(--ai); }
 .garage-item.locked { opacity:.42; filter:grayscale(1); }
+
 .race-stage { position:relative; border:1px solid var(--line); border-radius:4px; overflow:hidden; }
-#race-canvas { width:100%; height:auto; display:block; touch-action:manipulation; }
+#race-canvas { width:100%; height:auto; min-height:170px; display:block; touch-action:none; }
 .race-overlay {
-  position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
-  background:rgba(20,21,24,.72); color:#f6f4ef;
+  position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+  padding:12px; text-align:center; background:rgba(20,21,24,.76); color:#f6f4ef;
 }
-.race-board-wrap { margin-top:16px; }
+
+.race-controls {
+  display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:10px;
+}
+.race-pad-btn {
+  min-height:48px; padding:10px 8px; font-size:14px; font-weight:600;
+  touch-action:manipulation; user-select:none;
+}
+
+.race-board-wrap { margin-top:14px; }
 .race-board { padding-left:20px; font-size:13px; display:flex; flex-direction:column; gap:4px; margin-top:6px; }
 
-@media (prefers-reduced-motion:reduce) {
-  .bird-celebration-card, .bird-halo, .bird-progress > i { animation:none; }
+@media (min-width:640px) {
+  dialog { padding:24px; }
+  .race-garage { display:grid; grid-template-columns:repeat(auto-fill, minmax(112px, 1fr)); overflow-x:visible; }
+  .garage-item { flex:initial; }
 }
 </style>
 </head>
