@@ -1491,5 +1491,172 @@ window.confirmClear = () => {
   document.addEventListener('visibilitychange', wach);
 })();
 </script>
+<!-- Märkte laden und teilen: in supermarkt.html direkt vor </body> einfügen -->
+<script type="module">
+import { getApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, getDocs, collection, query, limit } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const auth = getAuth(getApp()), db = getFirestore(getApp());
+const $ = id => document.getElementById(id);
+const uid = () => auth.currentUser.uid;
+const eigene = () => collection(db, 'supermarkets', uid(), 'maerkte');
+const freigabe = id => doc(db, 'shared_markets', `${uid()}_${id}`);
+let aktiv = crypto.randomUUID();
+
+// Nur Bausteine weitergeben bzw. übernehmen
+const sauber = liste => (liste || []).filter(b => BLOCK_DEFS[b.type]).slice(0, 500).map((b, i) => ({
+  id: i + 1, type: b.type, x: Number(b.x) || 0, y: Number(b.y) || 0,
+  w: Number(b.w) || 30, h: Number(b.h) || 30,
+  customLabel: b.customLabel ? String(b.customLabel).slice(0, 60) : null
+}));
+const fuerAlle = (name, liste) => ({
+  name: name.slice(0, 40),
+  owner: (auth.currentUser.displayName || auth.currentUser.email.split('@')[0]).slice(0, 40),
+  blocks: sauber(liste)
+});
+
+// Jedes Speichern landet auch in "Meine Märkte"
+const original = window._saveToFirebase;
+window._saveToFirebase = async data => {
+  const id = aktiv, voll = { ...data, marktId: id };
+  await original(voll);
+  await setDoc(doc(eigene(), id), voll);
+  try {
+    if ((await getDoc(freigabe(id))).exists()) await setDoc(freigabe(id), fuerAlle(voll.name, voll.blocks));
+  } catch { showToast('Freigabe nicht aktualisiert'); }
+};
+
+const laden = window.loadMap;
+window.loadMap = async () => {
+  aktiv = window._pendingLoad?.marktId || aktiv;
+  await laden();
+};
+
+const stand = () => cleanForFirestore({
+  name: $('market-name').value.trim() || 'Unbenannter Markt',
+  blocks, shoppingItems, nextId, savedAt: new Date().toISOString()
+});
+const sichern = async () => {
+  if (blocks.length || shoppingItems.length) await window._saveToFirebase(stand());
+};
+
+// Markt wechseln: erst den jetzigen sichern
+async function wechseln(id, data) {
+  try {
+    await sichern();
+    aktiv = id;
+    window._pendingLoad = data;
+    await window.loadMap();
+    selectedBlock = placingItem = null;
+    hidePlaceBanner(); render();
+    await sichern();
+    $('share-modal').classList.remove('show');
+    $('fit')?.click();
+  } catch { showToast('Wechsel fehlgeschlagen. Nichts wurde überschrieben.'); }
+}
+
+// Freigegebenen Markt als neue eigene Kopie laden, Einkaufsliste mitnehmen
+function uebernehmen(markt) {
+  const liste = shoppingItems.map(({ x, y, ...i }) => ({ ...i, placed: false }));
+  const bloecke = sauber(markt.blocks);
+  wechseln(crypto.randomUUID(), {
+    name: `${markt.name} (${markt.owner})`.slice(0, 40),
+    blocks: bloecke, shoppingItems: liste, nextId: bloecke.length + 1
+  });
+}
+
+// Fenster
+document.body.insertAdjacentHTML('beforeend', `
+<div class="modal-overlay" id="share-modal"><div class="modal-box">
+  <div class="modal-title">Märkte</div>
+  <p style="margin:14px 0 4px"><b>Meine Märkte</b></p>
+  <div id="own-list"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+    <button class="btn" id="own-new">+ Neuer Markt</button>
+  </div>
+  <p style="margin:22px 0 4px"><b>Freigegebene Märkte</b></p>
+  <div id="share-list"></div>
+  <p style="margin:22px 0 8px;font-size:13px">Beim Freigeben sehen alle Mitglieder Marktname, deinen Namen, Bausteine und Beschriftungen. Die Einkaufsliste bleibt privat.</p>
+  <div class="modal-actions"><button class="btn" id="share-close">Schließen</button></div>
+</div></div>`);
+
+const zeile = (text, klick, extras = []) => {
+  const div = document.createElement('div');
+  div.style.cssText = 'display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line)';
+  const b = document.createElement('button');
+  b.className = 'mobile-menu-item';
+  b.style.cssText = 'flex:1;border:0';
+  b.textContent = text; b.onclick = klick;
+  div.append(b, ...extras);
+  return div;
+};
+const knopf = (text, klick) => {
+  const b = document.createElement('button');
+  b.className = 'btn'; b.textContent = text; b.onclick = klick;
+  return b;
+};
+
+async function teilenLink(id) {
+  const url = new URL('supermarkt.html', location.href);
+  url.hash = `markt=${uid()}_${id}`;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Mein Marktplan', url: url.href }); } catch { /* abgebrochen */ }
+  } else window.open(`https://wa.me/?text=${encodeURIComponent(url.href)}`, '_blank', 'noopener');
+}
+
+async function zeigen(nurLink) {
+  $('own-list').textContent = $('share-list').textContent = 'Wird geladen …';
+  try {
+    const [meine, alle] = await Promise.all([getDocs(eigene()), getDocs(query(collection(db, 'shared_markets'), limit(100)))]);
+    const frei = new Set(alle.docs.map(d => d.id));
+    $('own-list').replaceChildren(...meine.docs.map(d => {
+      const m = d.data(), offen = frei.has(`${uid()}_${d.id}`);
+      const teilen = knopf(offen ? 'Link' : 'Freigeben', async () => {
+        if (offen) return teilenLink(d.id);
+        if (!m.blocks?.length) return showToast('Dieser Markt ist noch leer');
+        try { await setDoc(freigabe(d.id), fuerAlle(m.name, m.blocks)); zeigen(); }
+        catch { showToast('Freigeben fehlgeschlagen'); }
+      });
+      const weg = knopf(offen ? 'Stopp' : '🗑', async () => {
+        if (!confirm(offen ? `Freigabe von „${m.name}“ beenden?` : `„${m.name}“ endgültig löschen?`)) return;
+        try { await deleteDoc(offen ? freigabe(d.id) : doc(eigene(), d.id)); zeigen(); }
+        catch { showToast('Das hat nicht geklappt'); }
+      });
+      if (d.id === aktiv && !offen) weg.hidden = true;
+      return zeile((d.id === aktiv ? '✓ ' : '') + m.name, () => d.id === aktiv ? $('share-modal').classList.remove('show') : wechseln(d.id, m), [teilen, weg]);
+    }));
+    if (meine.empty) $('own-list').textContent = 'Noch keine gespeichert.';
+    const fremde = alle.docs.filter(d => d.id.split('_')[0] !== uid() && (!nurLink || d.id === nurLink));
+    $('share-list').replaceChildren(...fremde.map(d => zeile(`${d.data().name} · von ${d.data().owner}`, () => uebernehmen(d.data()))));
+    if (!fremde.length) $('share-list').textContent = 'Keine freigegebenen Märkte.';
+  } catch { $('own-list').textContent = $('share-list').textContent = 'Laden fehlgeschlagen. Sind die neuen Regeln veröffentlicht?'; }
+}
+
+async function oeffnen(nurLink) {
+  if (!auth.currentUser) return;
+  $('mobile-dropdown').classList.remove('show');
+  $('share-modal').classList.add('show');
+  try { await sichern(); } catch { showToast('Aktueller Markt konnte nicht gesichert werden'); }
+  zeigen(nurLink);
+}
+
+// "Laden" im Menü und oben öffnet die Auswahl
+const menue = [...$('mobile-dropdown').children].find(b => b.textContent.includes('Laden'));
+for (const b of [$('btn-load'), menue]) b.onclick = () => oeffnen();
+menue.textContent = '📂 Märkte laden';
+$('share-close').onclick = () => $('share-modal').classList.remove('show');
+$('own-new').onclick = () => wechseln(crypto.randomUUID(), { name: '', blocks: [], shoppingItems: [], nextId: 1 });
+
+// Geteilter Link: supermarkt.html#markt=ID
+const link = location.hash.match(/^#markt=([\w-]+)$/)?.[1];
+if (link) sessionStorage.setItem('markt', link);
+onAuthStateChanged(auth, user => {
+  const id = user && sessionStorage.getItem('markt');
+  if (!id) return;
+  sessionStorage.removeItem('markt');
+  setTimeout(() => oeffnen(id), 1500);
+});
+</script>
 </body>
 </html>
