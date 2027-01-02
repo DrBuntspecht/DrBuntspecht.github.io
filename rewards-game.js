@@ -1,406 +1,193 @@
-import {
-  doc, getDoc, setDoc, collection, getDocs, query, orderBy, limit, serverTimestamp
-} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { doc, getDoc, setDoc, collection, getDocs, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-export const STREAK_MILESTONES = [2, 3, 4, 5, 10, 15, 25, 50, 100];
-export const COMMENT_MILESTONES = [1, 5, 10, 20, 30, 50, 100, 200, 300, 400, 500, 1000];
-export const PHOTO_MILESTONES = [5, 10, 25, 50, 75, 100, 200, 300, 400, 500, 750, 1000];
+const STREAK = [2,3,4,5,10,15,25,50,100], COMMENTS = [1,5,10,20,30,50,100,200,300,400,500,1000], PHOTOS = [5,10,25,50,75,100,200,300,400,500,750,1000];
 
-export const VEHICLES = [
-  { id: 'rostlaube', name: 'Mainzer Rostlaube', kind: 'auto', bonus: 0.01, color: '#8c6d46', tag: '+1% Grip' },
-  { id: 'einkaufswagen', name: 'Turbo-Einkaufswagen', kind: 'gimmick', bonus: 0.015, color: '#5c768d', tag: '+1,5% Kurve' },
-  { id: 'seifenkiste', name: 'Eichen-Seifenkiste', kind: 'auto', bonus: 0.02, color: '#a98760', tag: '+2% Start' },
-  { id: 'doppeldecker', name: 'Washi-Doppeldecker', kind: 'flugzeug', bonus: 0.025, color: '#b83b2a', tag: '+2,5% Gleit' },
-  { id: 'schachmobil', name: 'Springer-Mobil', kind: 'gimmick', bonus: 0.025, color: '#34465a', tag: '+2,5% Sprung' },
-  { id: 'zeitungsente', name: 'Rhein-Ente', kind: 'auto', bonus: 0.03, color: '#4c7c66', tag: '+3% Stabilität' },
-  { id: 'rasenmaeher', name: 'V8-Rasenmäher', kind: 'gimmick', bonus: 0.03, color: '#6b8e23', tag: '+3% Schub' },
-  { 'id': 'zephyr', name: 'Sumi-Gleiter', kind: 'flugzeug', bonus: 0.035, color: '#292927', tag: '+3,5% Tempo' },
-  { id: 'pizza-roller', name: 'Vespa „ Margherita“', kind: 'auto', bonus: 0.035, color: '#c45b3b', tag: '+3,5% Handling' },
-  { id: 'heissluft', name: 'Buntspecht-Ballon', kind: 'flugzeug', bonus: 0.04, color: '#d48c46', tag: '+4% Aufwind' },
-  { id: 'traktor', name: 'Keller-Trecker', kind: 'auto', bonus: 0.04, color: '#556b2f', tag: '+4% Panzer' },
-  { id: 'raketen-sofa', name: 'Raketen-Sofa', kind: 'gimmick', bonus: 0.045, color: '#9e4770', tag: '+4,5% Nitro' },
-  { id: 'concorde-pappe', name: 'Papp-Concorde', kind: 'flugzeug', bonus: 0.05, color: '#7c9ab8', tag: '+5% Endspeed' },
-  { id: 'specht-jet', name: 'Dr.-Specht-Interceptor', kind: 'flugzeug', bonus: 0.05, color: '#b83b2a', tag: '+5% Siegchance' }
+// Figuren: reine Optik, ohne Vorteil im Spiel. Vogelköpfe: [Kopf, Scheitel, Wangen, Schnabel, Extra]
+const heads = [
+  ['specht','Buntspecht',['#222','#c0392b','#f6f4ef','#666','stripe']],
+  ['amsel','Amsel',['#222','#222','#333','#f2a12e']], ['blaumeise','Blaumeise',['#f2d34b','#3b7dc4','#fff','#444','stripe']],
+  ['kohlmeise','Kohlmeise',['#222','#222','#fff','#444','stripe']], ['dompfaff','Dompfaff',['#d9534f','#222','#d9534f','#333']],
+  ['eisvogel','Eisvogel',['#1788a8','#0f5f8c','#e8893a','#222']], ['uhu','Uhu',['#8a6a45','#6e5234','#c9ab80','#e0a030','tufts']],
+  ['flamingo','Flamingo',['#f08aa8','#f08aa8','#f7b6c9','#222']], ['wiedehopf','Wiedehopf',['#dd9b5b','#c4763a','#efc395','#444','crest']],
+  ['pinguin','Pinguin',['#1f2a33','#1f2a33','#fff','#f29b2e']], ['moewe','Möwe',['#f2f2f2','#cfd6dc','#fff','#f2b51d']]
 ];
+const list = (prefix, entries) => entries.split(',').map((e, i) => { const [emoji, name] = e.split(' '); return { id:prefix + i, emoji, name }; });
+export const FIGURES = [
+  ...heads.map(([id, name, head]) => ({ id, name, head })),
+  ...list('tier', '🦊 Fuchs,🐸 Frosch,🐼 Panda,🐯 Tiger,🐰 Hase'),
+  ...list('mz', '🍷 Schoppen,🥨 Brezel,🎭 Fastnachtsmaske,🎡 Messerad,⛪ Dom,🚢 Rheinschiff,📖 Gutenberg-Bibel,🧀 Handkäs,🥁 Gardetrommel,🌭 Fleischwurst'),
+  ...list('schach', '♚ König,♛ Dame,♜ Turm,♝ Läufer,♞ Springer,♟ Bauer')
+];
+const figure = id => FIGURES.find(f => f.id === id) || FIGURES[0];
 
-export function vehicleSvg(v) {
-  if (v.kind === 'flugzeug') {
-    return `<svg viewBox="0 0 64 36" aria-hidden="true">
-      <path d="M6 20 L24 18 L36 7 L43 7 L38 18 L54 17 L60 12 L62 19 L55 23 L38 24 L45 31 L38 31 L27 24 L10 25 Z" fill="${v.color}"/>
-      <circle cx="44" cy="19" r="2.2" fill="#f6f4ef"/>
-    </svg>`;
+export function drawFigure(c, id, x, y, r) {
+  const f = figure(id);
+  c.save(); c.translate(x, y); c.scale(r / 20, r / 20);
+  const oval = (px, py, rx, ry, color) => { c.fillStyle = color; c.beginPath(); c.ellipse(px, py, rx, ry, 0, 0, 7); c.fill(); };
+  const poly = (color, pts) => { c.fillStyle = color; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.fill(); };
+  if (f.head) {
+    const [skin, cap, cheek, beak, extra] = f.head;
+    if (extra === 'tufts') for (const s of [-1, 1]) poly(cap, [[s*6,-14],[s*18,-24],[s*16,-6]]);
+    if (extra === 'crest') for (const a of [-10,-5,0,5,10]) poly(cap, [[a-3,-14],[a*1.6,-28],[a+3,-14]]);
+    oval(0, 0, 18, 18, skin);
+    c.save(); c.beginPath(); c.arc(0, 0, 18, 0, 7); c.clip(); oval(0, -17, 15, 10, cap); c.restore();
+    for (const s of [-1, 1]) { oval(s*9, 3, 7, 8, cheek); oval(s*7, -2, 3.6, 3.6, '#fff'); oval(s*7, -2, 2.2, 2.2, '#111'); }
+    if (extra === 'stripe') poly(skin === '#f2d34b' ? '#223' : '#222', [[-2,-8],[2,-8],[3,4],[-3,4]]);
+    poly(beak, [[-5,4],[5,4],[0,19]]);
+  } else {
+    oval(0, 0, 19, 19, '#f6f4ef');
+    c.fillStyle = '#222'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '28px serif';
+    c.fillText(f.emoji + (f.id.startsWith('schach') ? '\uFE0E' : ''), 0, 2);
   }
-  if (v.kind === 'gimmick') {
-    return `<svg viewBox="0 0 64 36" aria-hidden="true">
-      <rect x="10" y="13" width="38" height="12" rx="4" fill="${v.color}"/>
-      <path d="M48 16 L60 19 L48 23 Z" fill="#b83b2a"/>
-      <circle cx="19" cy="28" r="5" fill="#292927"/><circle cx="19" cy="28" r="2" fill="#f6f4ef"/>
-      <circle cx="43" cy="28" r="5" fill="#292927"/><circle cx="43" cy="28" r="2" fill="#f6f4ef"/>
-    </svg>`;
-  }
-  return `<svg viewBox="0 0 64 36" aria-hidden="true">
-    <path d="M8 23 L14 14 L38 14 L46 20 L57 21 L57 27 L8 27 Z" fill="${v.color}"/>
-    <rect x="18" y="16" width="16" height="5" rx="1" fill="#f6f4ef" opacity=".85"/>
-    <circle cx="18" cy="27" r="5.5" fill="#292927"/><circle cx="18" cy="27" r="2.2" fill="#f6f4ef"/>
-    <circle cx="47" cy="27" r="5.5" fill="#292927"/><circle cx="47" cy="27" r="2.2" fill="#f6f4ef"/>
-  </svg>`;
+  c.restore();
 }
+const icon = (id, size = 28) => { const cv = document.createElement('canvas'); cv.width = cv.height = size * 2; cv.style.width = cv.style.height = size + 'px'; drawFigure(cv.getContext('2d'), id, size, size, size * .75); return cv; };
 
-function dayKey(date = new Date()) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
+const day = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return d.toLocaleDateString('sv-SE'); };
 
-function yesterdayKey() {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return dayKey(d);
-}
+export async function evaluateRewards(db, uid, userName, hint = null) {
+  const ref = doc(db, 'users', uid), data = (await getDoc(ref)).data() || {};
+  const stats = { streak:0, lastLoginDay:'', comments:0, photos:0, supermarketShared:false, claimedMilestones:[], ...data.stats };
+  if (stats.lastLoginDay !== day()) { stats.streak = stats.lastLoginDay === day(1) ? stats.streak + 1 : 1; stats.lastLoginDay = day(); }
+  if (hint === 'comment') stats.comments++;
+  if (hint === 'photo') stats.photos++;
+  if (hint === 'supermarket') stats.supermarketShared = true;
 
-export async function evaluateRewards(db, uid, userName, eventHint = null) {
-  const userRef = doc(db, 'users', uid);
-  const snap = await getDoc(userRef);
-  const data = snap.exists() ? snap.data() : {};
+  const claimed = new Set(stats.claimedMilestones), fresh = [];
+  const check = (key, reached, label) => { if (reached && !claimed.has(key)) { claimed.add(key); fresh.push(label); } };
+  STREAK.forEach(m => check('streak:' + m, stats.streak >= m, `${m} Tage Login-Serie`));
+  COMMENTS.forEach(m => check('comment:' + m, stats.comments >= m, `${m}. Kommentar`));
+  PHOTOS.forEach(m => check('photo:' + m, stats.photos >= m, `${m}. Bild`));
+  check('supermarket:share', stats.supermarketShared, 'Markt gespeichert');
 
-  const stats = {
-    streak: 0,
-    lastLoginDay: '',
-    comments: 0,
-    photos: 0,
-    supermarketShared: false,
-    claimedMilestones: [],
-    ...(data.stats || {})
-  };
-  const vehicles = Array.isArray(data.vehicles) ? [...data.vehicles] : ['rostlaube'];
-  const today = dayKey();
-  const yday = yesterdayKey();
-
-  // Login-Streak aktualisieren
-  if (stats.lastLoginDay !== today) {
-    if (stats.lastLoginDay === yday) stats.streak += 1;
-    else stats.streak = 1;
-    stats.lastLoginDay = today;
-  }
-
-  if (eventHint === 'comment') stats.comments += 1;
-  if (eventHint === 'photo') stats.photos += 1;
-  if (eventHint === 'supermarket') stats.supermarketShared = true;
-
-  const claimed = new Set(stats.claimedMilestones);
+  // Je erreichtem Meilenstein eine Figur (ersetzt auch die früheren Gefährte)
+  const vehicles = (data.vehicles || []).filter(id => FIGURES.some(f => f.id === id));
+  if (!vehicles.includes('specht')) vehicles.unshift('specht');
   const newlyUnlocked = [];
-
-  const checkList = (prefix, value, list) => {
-    for (const m of list) {
-      const key = `${prefix}:${m}`;
-      if (value >= m && !claimed.has(key)) {
-        claimed.add(key);
-        const pool = VEHICLES.filter(v => !vehicles.includes(v.id));
-        const pickPool = pool.length ? pool : VEHICLES;
-        const chosen = pickPool[Math.floor(Math.random() * pickPool.length)];
-        if (!vehicles.includes(chosen.id)) vehicles.push(chosen.id);
-        newlyUnlocked.push({ milestoneLabel: `${m}er ${prefix === 'streak' ? 'Login-Serie' : prefix === 'comment' ? 'Kommentar' : 'Bild'}`, vehicle: chosen });
-      }
-    }
-  };
-
-  checkList('streak', stats.streak, STREAK_MILESTONES);
-  checkList('comment', stats.comments, COMMENT_MILESTONES);
-  checkList('photo', stats.photos, PHOTO_MILESTONES);
-
-  if (stats.supermarketShared && !claimed.has('supermarket:share')) {
-    claimed.add('supermarket:share');
-    const pool = VEHICLES.filter(v => !vehicles.includes(v.id));
-    const pickPool = pool.length ? pool : VEHICLES;
-    const chosen = pickPool[Math.floor(Math.random() * pickPool.length)];
-    if (!vehicles.includes(chosen.id)) vehicles.push(chosen.id);
-    newlyUnlocked.push({ milestoneLabel: 'Supermarkt geteilt', vehicle: chosen });
+  while (vehicles.length < Math.min(FIGURES.length, claimed.size + 1)) {
+    const open = FIGURES.filter(f => !vehicles.includes(f.id)), pick = open[Math.floor(Math.random() * open.length)];
+    vehicles.push(pick.id);
+    newlyUnlocked.push({ vehicle:pick, milestoneLabel:fresh[newlyUnlocked.length] || 'früherer Meilenstein' });
   }
-
   stats.claimedMilestones = [...claimed];
-  const activeVehicle = VEHICLES.find(v => v.id === data.activeVehicle)
-    ? data.activeVehicle
-    : vehicles[vehicles.length - 1] || 'rostlaube';
-
-  await setDoc(userRef, {
-    name: userName || data.name || 'Mitglied',
-    stats,
-    vehicles,
-    activeVehicle,
-    updatedAt: serverTimestamp()
-  }, { merge: true });
-
+  const activeVehicle = vehicles.includes(data.activeVehicle) ? data.activeVehicle : 'specht';
+  await setDoc(ref, { name:userName || data.name || 'Mitglied', stats, vehicles, activeVehicle, updatedAt:serverTimestamp() }, { merge:true });
   return { stats, vehicles, activeVehicle, newlyUnlocked };
 }
 
-export async function saveRaceScore(db, uid, userName, vehicleId, score, wins) {
+async function saveScore(db, uid, name, emoji, score) {
   const ref = doc(db, 'leaderboard', uid);
-  const snap = await getDoc(ref);
-  const prev = snap.exists() ? snap.data() : { bestScore: 0, wins: 0 };
-  const bestScore = Math.max(prev.bestScore || 0, Math.round(score));
-  const totalWins = (prev.wins || 0) + (wins ? 1 : 0);
-
-  await setDoc(ref, {
-    uid,
-    name: userName || 'Mitglied',
-    vehicleId,
-    bestScore,
-    wins: totalWins,
-    updatedAt: serverTimestamp()
-  }, { merge: true });
+  if (score <= ((await getDoc(ref)).data()?.jumpScore || 0)) return;
+  await setDoc(ref, { uid, name, jumpScore:score, jumpEmoji:emoji, jumpDate:day(), updatedAt:serverTimestamp() }, { merge:true });
 }
 
-export async function fetchLeaderboard(db) {
-  const snap = await getDocs(query(collection(db, 'leaderboard'), orderBy('bestScore', 'desc'), limit(10)));
-  return snap.docs.map((d, i) => ({ rank: i + 1, ...d.data() }));
+export async function renderBoard(db, el) {
+  el.textContent = 'Wird geladen …';
+  try {
+    const snap = await getDocs(query(collection(db, 'leaderboard'), orderBy('jumpScore', 'desc'), limit(15)));
+    const table = document.createElement('table');
+    table.className = 'score-table';
+    const row = (cells, tag = 'td') => { const tr = table.insertRow(); cells.forEach(v => { const td = document.createElement(tag); td.append(v); tr.append(td); }); };
+    row(['#', 'Name', 'Datum', 'Score', 'Figur'], 'th');
+    snap.docs.forEach((d, i) => { const r = d.data(); row([String(i + 1), r.name || 'Mitglied', String(r.jumpDate || '').split('-').reverse().join('.'), String(r.jumpScore), icon(r.jumpEmoji)]); });
+    el.replaceChildren(snap.empty ? 'Noch keine Einträge. Der erste Platz ist frei.' : table);
+  } catch { el.textContent = 'Die Rangliste ist gerade nicht verfügbar.'; }
 }
-export function mountSprintGame(container, { db, uid, userName, vehicles, activeVehicle, onSelectVehicle, onFinish }) {
-  const owned = new Set(vehicles?.length ? vehicles : ['rostlaube']);
-  let selectedId = owned.has(activeVehicle) ? activeVehicle : [...owned][0];
 
-  container.innerHTML = `
-    <div class="race-top">
-      <div>
-        <strong>Buntspecht-Sprint</strong>
-        <p class="race-sub"><span id="race-bonus"></span></p>
-      </div>
-      <div class="race-hud">
-        <span>Punkte: <b id="race-score">0</b></span>
-        <span>Siegchance: <b id="race-winchance">50%</b></span>
-      </div>
-    </div>
-    <div id="race-garage" class="race-garage" aria-label="Garage"></div>
-    <div class="race-stage">
-      <canvas id="race-canvas" width="680" height="240"></canvas>
-      <div id="race-overlay" class="race-overlay">
-        <div id="race-msg">Bereit für den Start?</div>
-        <button type="button" id="race-start">Rennen starten</button>
-      </div>
-    </div>
-    <div class="race-controls" aria-label="Touch-Steuerung">
-      <button type="button" id="race-up" class="quiet race-pad-btn">↑ Spur hoch</button>
-      <button type="button" id="race-jump" class="race-pad-btn">✦ Sprung</button>
-      <button type="button" id="race-down" class="quiet race-pad-btn">↓ Spur runter</button>
-    </div>
-    <div class="race-board-wrap">
-      <h3>Leaderboard</h3>
-      <ol id="race-board" class="race-board"></ol>
-    </div>
-  `;
+export function mountSprintGame(box, { db, uid, userName, vehicles, activeVehicle, onSelectVehicle }) {
+  const owned = new Set(['specht', ...(vehicles || [])]);
+  let current = owned.has(activeVehicle) ? activeVehicle : 'specht';
+  box.innerHTML = `<p class="race-sub">Neige dein Handy nach links und rechts. Am Computer: Pfeiltasten.</p>
+    <div class="jump-stage"><canvas width="360" height="560"></canvas>
+      <div class="race-overlay"><div class="jump-msg">Bereit zum Sprung?</div><button type="button">Los geht’s</button></div></div>
+    <h3>Deine Figuren (${[...owned].filter(id => FIGURES.some(f => f.id === id)).length}/${FIGURES.length})</h3><div class="race-garage"></div>
+    <h3>Ewige Rangliste</h3><div class="jump-board"></div>`;
+  const $ = s => box.querySelector(s), canvas = $('canvas'), c = canvas.getContext('2d'), overlay = $('.race-overlay'), start = $('.race-overlay button');
+  const figures = () => $('.race-garage').replaceChildren(...FIGURES.map(f => {
+    const b = document.createElement('button'), has = owned.has(f.id);
+    b.type = 'button'; b.className = `garage-item ${has ? '' : 'locked'} ${f.id === current ? 'active' : ''}`; b.disabled = !has;
+    b.append(icon(f.id), has ? f.name : '?');
+    b.onclick = () => { current = f.id; onSelectVehicle?.(f.id); figures(); draw(); };
+    return b;
+  }));
 
-  const garage = container.querySelector('#race-garage');
-  const canvas = container.querySelector('#race-canvas');
-  const ctx = canvas.getContext('2d');
-  const overlay = container.querySelector('#race-overlay');
-  const msgEl = container.querySelector('#race-msg');
-  const startBtn = container.querySelector('#race-start');
-  const upBtn = container.querySelector('#race-up');
-  const downBtn = container.querySelector('#race-down');
-  const jumpBtn = container.querySelector('#race-jump');
-  const scoreEl = container.querySelector('#race-score');
-  const bonusEl = container.querySelector('#race-bonus');
-  const winEl = container.querySelector('#race-winchance');
-  const boardEl = container.querySelector('#race-board');
-
-  const getVehicle = id => VEHICLES.find(v => v.id === id) || VEHICLES[0];
-
-  const renderGarage = () => {
-    const v = getVehicle(selectedId);
-    const totalBonus = [...owned].reduce((sum, id) => sum + getVehicle(id).bonus, 0);
-    const winChance = Math.min(92, Math.round((0.5 + totalBonus * 1.4 + v.bonus) * 100));
-    bonusEl.textContent = `Aktiv: ${v.name} (${v.tag})`;
-    winEl.textContent = `${winChance}%`;
-
-    garage.replaceChildren(...VEHICLES.map(item => {
-      const unlocked = owned.has(item.id);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `garage-item ${unlocked ? '' : 'locked'} ${item.id === selectedId ? 'active' : ''}`;
-      btn.disabled = !unlocked;
-      btn.innerHTML = `${vehicleSvg(item)}<span>${unlocked ? item.name : 'Gesperrt'}</span><small>${unlocked ? item.tag : 'Bonus'}</small>`;
-      btn.onclick = () => {
-        selectedId = item.id;
-        onSelectVehicle?.(item.id);
-        renderGarage();
-      };
-      return btn;
-    }));
-    return { v, winChance };
-  };
-
-  const refreshBoard = async () => {
-    if (!db) return;
-    try {
-      const rows = await fetchLeaderboard(db);
-      boardEl.replaceChildren(...rows.map(r => {
-        const li = document.createElement('li');
-        const rv = getVehicle(r.vehicleId);
-        li.textContent = `#${r.rank} ${r.name} – ${r.bestScore} Pkt (${rv.name}, ${r.wins || 0} Siege)`;
-        return li;
-      }));
-    } catch {
-      boardEl.innerHTML = '<li>Leaderboard aktuell nicht verfügbar.</li>';
+  let raf, last, p, plats, foes, score, height, tilt = 0, keys = 0, drunk = 0, note = '', noteTime = 0;
+  const say = text => { note = text; noteTime = 110; };
+  // Schwierigkeit wächst unbegrenzt: größere Abstände, schmalere und bewegte Plattformen
+  const addPlat = y => {
+    const level = score / 400, w = Math.max(42, 78 - level * 5);
+    plats.push({ x:Math.random() * (360 - w), y, w, vx:Math.random() < Math.min(.7, level * .1) ? (1 + level * .15) * (Math.random() < .5 ? -1 : 1) : 0, spring:Math.random() < .06 });
+    if (level > 1 && Math.random() < .2) plats.push({ x:Math.random() * 300, y:y - 30, w:56, vx:0, broken:true });
+    if (level > .6 && Math.random() < Math.min(.25, level * .04)) {
+      const kind = ['🦅', '🍷', '🎉'][Math.floor(Math.random() * 3)];
+      foes.push({ kind, x:Math.random() * 320 + 20, y:y - 60, vx:kind === '🦅' ? 2 + level * .3 : .6 });
     }
   };
-
-  let raf = null;
-  let running = false;
-  let lane = 1; // 0 = oben, 1 = mitte, 2 = unten
-  let jump = 0;
-  let score = 0;
-  let speed = 5.2;
-  let obstacles = [];
-  let rivalX = 80;
-  let frameCount = 0;
-
-  const moveLane = delta => {
-    if (!running) return;
-    lane = Math.max(0, Math.min(2, lane + delta));
+  const reset = () => {
+    p = { x:180, y:470, vy:-11 }; plats = [{ x:140, y:510, w:80, vx:0 }]; foes = []; score = height = drunk = noteTime = 0;
+    for (let y = 430; y > -20; y -= 75) addPlat(y);
   };
-
-  const triggerJump = () => {
-    if (!running || jump > 1) return;
-    jump = 16;
-  };
-
-  const onCanvasPointer = e => {
-    if (!running) return;
-    const rect = canvas.getBoundingClientRect();
-    const relY = (e.clientY - rect.top) / rect.height;
-    if (relY < 0.35) moveLane(-1);
-    else if (relY > 0.65) moveLane(1);
-    else triggerJump();
-  };
-
-  const onKey = e => {
-    if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); moveLane(-1); }
-    else if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); moveLane(1); }
-    else if (e.code === 'Space') { e.preventDefault(); triggerJump(); }
-  };
-
-  upBtn.addEventListener('pointerdown', e => { e.preventDefault(); moveLane(-1); });
-  downBtn.addEventListener('pointerdown', e => { e.preventDefault(); moveLane(1); });
-  jumpBtn.addEventListener('pointerdown', e => { e.preventDefault(); triggerJump(); });
-  canvas.addEventListener('pointerdown', onCanvasPointer);
-  window.addEventListener('keydown', onKey);
-
-  const startRace = () => {
-    const { v, winChance } = renderGarage();
-    running = true;
-    lane = 1;
-    jump = 0;
-    score = 0;
-    speed = 5.4 + v.bonus * 35;
-    obstacles = [];
-    rivalX = 95;
-    frameCount = 0;
-    overlay.hidden = true;
-
-    const loop = () => {
-      if (!running) return;
-      frameCount += 1;
-      speed += 0.0028;
-      score += 0.22 * (1 + v.bonus * 4);
-      scoreEl.textContent = Math.floor(score);
-
-      const rivalPush = (Math.random() - (winChance / 100) * 0.54) * 1.4;
-      rivalX = Math.max(40, Math.min(canvas.width - 130, rivalX + rivalPush));
-
-      if (frameCount % 46 === 0) {
-        obstacles.push({
-          x: canvas.width + 20,
-          lane: Math.floor(Math.random() * 3),
-          type: Math.random() < 0.25 ? 'coin' : 'rock'
-        });
+  function draw() {
+    c.fillStyle = '#ebe8e1'; c.fillRect(0, 0, 360, 560);
+    for (const q of plats) {
+      c.fillStyle = q.broken ? '#b9a58c' : q.vx ? '#34465a' : '#6f7f69'; c.fillRect(q.x, q.y, q.w, 10);
+      if (q.broken) { c.fillStyle = '#ebe8e1'; c.fillRect(q.x + q.w / 2 - 2, q.y, 4, 10); }
+      if (q.spring) { c.font = '18px serif'; c.textAlign = 'center'; c.fillText('🌭', q.x + q.w / 2, q.y - 2); }
+    }
+    c.font = '30px serif'; c.textAlign = 'center'; foes.forEach(f => c.fillText(f.kind, f.x, f.y));
+    drawFigure(c, current, p.x, p.y - 18, 20);
+    c.fillStyle = '#292927'; c.font = '600 20px system-ui'; c.textAlign = 'left'; c.fillText(score, 12, 28);
+    if (noteTime > 0) { c.textAlign = 'center'; c.fillText(note, 180, 70); }
+  }
+  function loop(now) {
+    const dt = Math.min(2, (now - last) / 16.67); last = now;
+    let move = keys || Math.max(-1, Math.min(1, tilt / 22));
+    if (drunk > 0) { drunk -= dt; move = -move; }
+    p.x = (p.x + move * 7 * dt + 360) % 360;
+    const before = p.y;
+    p.vy += .32 * dt; p.y += p.vy * dt; noteTime -= dt;
+    for (const q of plats) {
+      q.x += q.vx * dt; if (q.x < 0 || q.x > 360 - q.w) q.vx *= -1;
+      if (p.vy > 0 && before <= q.y && p.y >= q.y && p.x > q.x - 12 && p.x < q.x + q.w + 12) {
+        if (q.broken) { q.gone = true; say('Morsch!'); continue; }
+        p.y = q.y; p.vy = q.spring ? -18 : -11; if (q.spring) say('Fleischworscht-Turbo!');
       }
-
-      ctx.fillStyle = '#26282b';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      const laneH = canvas.height / 3;
-      for (let i = 0; i < 3; i++) {
-        ctx.fillStyle = i % 2 === 0 ? '#2f3237' : '#2a2c31';
-        ctx.fillRect(0, i * laneH, canvas.width, laneH);
-        ctx.strokeStyle = 'rgba(231,228,220,.14)';
-        ctx.setLineDash([16, 14]);
-        ctx.beginPath();
-        ctx.moveTo(0, (i + 1) * laneH);
-        ctx.lineTo(canvas.width, (i + 1) * laneH);
-        ctx.stroke();
-      }
-      ctx.setLineDash([]);
-
-      const playerX = 120;
-      const playerY = lane * laneH + laneH / 2 - jump;
-      let crashed = false;
-
-      obstacles = obstacles.filter(o => {
-        o.x -= speed;
-        const oy = o.lane * laneH + laneH / 2;
-        if (o.type === 'coin') {
-          ctx.fillStyle = '#e5b54a';
-          ctx.beginPath();
-          ctx.arc(o.x, oy, 10, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          ctx.fillStyle = '#b83b2a';
-          ctx.fillRect(o.x - 16, oy - 14, 32, 28);
-        }
-
-        if (Math.abs(o.x - playerX) < 30 && o.lane === lane && jump < 10) {
-          if (o.type === 'coin') {
-            score += 35;
-            return false;
-          }
-          crashed = true;
-        }
-        return o.x > -40;
-      });
-
-      ctx.fillStyle = '#7c9ab8';
-      ctx.fillRect(rivalX, 0 * laneH + laneH / 2 - 11, 44, 22);
-
-      ctx.fillStyle = v.color;
-      ctx.fillRect(playerX - 24, playerY - 12, 48, 24);
-      ctx.fillStyle = '#f6f4ef';
-      ctx.fillRect(playerX + 6, playerY - 6, 12, 6);
-
-      if (jump > 0) jump -= 0.85;
-
-      if (crashed || score >= 600) {
-        running = false;
-        const won = !crashed || Math.random() * 100 < winChance;
-        const finalScore = Math.floor(score + (won ? 120 : 0));
-        scoreEl.textContent = finalScore;
-        msgEl.textContent = won
-          ? `Sieg! ${finalScore} Punkte mit ${v.name}.`
-          : `Crash bei ${finalScore} Punkten – nächster Lauf!`;
-        startBtn.textContent = 'Nochmal fahren';
-        overlay.hidden = false;
-
-        if (db && uid) {
-          saveRaceScore(db, uid, userName, selectedId, finalScore, won).then(refreshBoard);
-        }
-        onFinish?.({ score: finalScore, won, vehicle: v });
-        return;
-      }
-
-      raf = requestAnimationFrame(loop);
-    };
+    }
+    for (const f of foes) {
+      f.x += f.vx * dt; if (f.x < 15 || f.x > 345) f.vx *= -1;
+      if (f.gone || Math.hypot(f.x - p.x, f.y - p.y + 24) > 30) continue;
+      f.gone = true;
+      if (f.kind === '🦅') { p.vy = 9; say('Habicht-Alarm!'); }
+      else if (f.kind === '🍷') { drunk = 240; say('Ein Schoppen zu viel!'); }
+      else { p.vy = -16; say('Helau!'); }
+    }
+    if (p.y < 260) {
+      const up = 260 - p.y; p.y = 260; height += up; score = Math.floor(height / 5);
+      plats.forEach(q => q.y += up); foes.forEach(f => f.y += up);
+    }
+    plats = plats.filter(q => q.y < 570 && !q.gone); foes = foes.filter(f => f.y < 590 && !f.gone);
+    let top = Math.min(...plats.filter(q => !q.broken).map(q => q.y), 560);
+    while (top > 0) { top -= Math.min(150, 70 + score / 25) * (.75 + Math.random() * .25); addPlat(top); }
+    draw();
+    if (p.y > 600) {
+      overlay.hidden = false; $('.jump-msg').textContent = `Abgestürzt bei ${score} Punkten.`; start.textContent = 'Noch einmal';
+      saveScore(db, uid, userName, current, score).then(() => renderBoard(db, $('.jump-board'))).catch(() => {});
+      return;
+    }
     raf = requestAnimationFrame(loop);
-  };
+  }
 
-  startBtn.addEventListener('click', startRace);
-  renderGarage();
-  refreshBoard();
-
-  return () => {
-    running = false;
-    if (raf) cancelAnimationFrame(raf);
-    upBtn.removeEventListener('pointerdown', moveLane);
-    downBtn.removeEventListener('pointerdown', moveLane);
-    jumpBtn.removeEventListener('pointerdown', triggerJump);
-    canvas.removeEventListener('pointerdown', onCanvasPointer);
-    window.removeEventListener('keydown', onKey);
+  const onTilt = e => { tilt = e.gamma || 0; };
+  const onKey = e => { const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (d) { e.preventDefault(); keys = e.type === 'keydown' ? d : 0; } };
+  start.onclick = async () => {
+    // iPhone: Zugriff auf die Neigung muss per Tipp erlaubt werden
+    try { if (await window.DeviceOrientationEvent?.requestPermission?.() === 'denied') $('.race-sub').textContent = 'Neigung nicht erlaubt: Halte links oder rechts auf das Spielfeld.'; } catch {}
+    window.addEventListener('deviceorientation', onTilt);
+    cancelAnimationFrame(raf); reset(); overlay.hidden = true; last = performance.now(); raf = requestAnimationFrame(loop);
   };
+  canvas.onpointerdown = e => { keys = e.offsetX < canvas.clientWidth / 2 ? -1 : 1; };
+  canvas.onpointerup = canvas.onpointercancel = canvas.onpointerleave = () => { keys = 0; };
+  window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey);
+  reset(); draw(); figures(); renderBoard(db, $('.jump-board'));
+  return () => { cancelAnimationFrame(raf); window.removeEventListener('deviceorientation', onTilt); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); };
 }
