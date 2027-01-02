@@ -116,28 +116,59 @@ export function mountSprintGame(box, { db, uid, userName, vehicles, activeVehicl
   // Schwierigkeit wächst unbegrenzt: größere Abstände, schmalere und bewegte Plattformen
   const addPlat = y => {
     const level = score / 400, w = Math.max(42, 78 - level * 5);
-    plats.push({ x:Math.random() * (360 - w), y, w, vx:Math.random() < Math.min(.7, level * .1) ? (1 + level * .15) * (Math.random() < .5 ? -1 : 1) : 0, spring:Math.random() < .06 });
+    plats.push({ x:Math.random() * (360 - w), y, w:fx.wide > 0 ? Math.min(120, w * 1.6) : w, vx:Math.random() < Math.min(.7, level * .1) ? (1 + level * .15) * (Math.random() < .5 ? -1 : 1) : 0, spring:Math.random() < .06 });
     if (level > 1 && Math.random() < .2) plats.push({ x:Math.random() * 300, y:y - 30, w:56, vx:0, broken:true });
     if (level > .6 && Math.random() < Math.min(.25, level * .04)) {
       const kind = ['🦅', '🍷', '🎉'][Math.floor(Math.random() * 3)];
       foes.push({ kind, x:Math.random() * 320 + 20, y:y - 60, vx:kind === '🦅' ? 2 + level * .3 : .6 });
     }
   };
+  // Sondereinlagen: eine nach der anderen, nie zweimal direkt hintereinander
+  let fx, next, lastEvent, bonus, ride, rescue;
+  const badge = (text, color, x, y) => { c.fillStyle = color; c.beginPath(); c.arc(x, y - 8, 15, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = '600 14px system-ui'; c.textAlign = 'center'; c.fillText(text, x, y - 3); };
+  const add = o => foes.push({ x:Math.random() * 280 + 40, y:90, vx:0, vy:.9, ...o });
+  const EVENTS = {
+    soto: () => add({ draw:f => badge('19', '#c3141e', f.x, f.y), name:'ElkinSoto19', hit:() => { bonus += 19; fx.wide = 480; plats.forEach(q => { if (!q.kind) q.w = Math.min(120, q.w * 1.6); }); say('Soto 19: +19 und breite Bretter!'); } }),
+    hafner: () => add({ icon:'🎤', name:'Klaus Hafner', hit:() => { fx.boost = 360; say('Die Mewa Arena tobt!'); } }),
+    pekovic: () => { say('Achtung, Peković grätscht!'); add({ x:-150, y:p.y - 20, vx:5, vy:0, icon:'🦵', name:'Peković', hit:() => { p.vy = 10; say('Abgegrätscht!'); } }); },
+    thurk: () => add({ icon:'↔️', name:'Michael Thurk', vx:2.5, hit:() => { drunk = 180; say('Thurks Finte!'); } }),
+    amiri: () => { say('Freistoß Amiri!'); add({ x:10, y:260, vx:3.4, vy:-4, g:.07, icon:'⚽', name:'Amiri', hit:() => { p.vy = -21; say('TOOOR!'); } }); },
+    klopp: () => { plats.push({ x:110, y:p.y - 110, w:140, vx:1, kind:'klopp' }); say('Kloppos Zahnleiste!'); },
+    zug: () => { say('Der Zug kommt: Helau!'); for (let i = 0; i < 7; i++) add({ y:40 - i * 45, vy:2.2, icon:'🍬', hit:() => { bonus += 10; say('Kamelle! +10'); } }); },
+    druck: () => { fx.mirror = 240; say('Gutenbergs Druckfehler!'); },
+    handkaes: () => add({ icon:'🧀', name:'mit Musik', hit:() => { fx.wind = 240; say('Handkäs-Rückenwind!'); } }),
+    schach: () => add({ icon:'♞', name:'Schach!', hop:0, vy:0, hit:() => { p.x = (p.x + 130) % 360; say('Schachmatt!'); } }),
+    maennchen: () => { rescue = true; fx.wave = 200; say('„Gude!“ Trampolin gespannt.'); },
+    wagen: () => { plats.push({ x:0, y:p.y - 90, w:64, vx:2.2, kind:'wagen' }); say('Wagen ohne Pfand!'); }
+  };
+  // Eigene kleine Zwergenfigur am Rand
+  const gnome = (x, y) => { c.fillStyle = '#c3141e'; c.beginPath(); c.moveTo(x - 12, y - 14); c.lineTo(x, y - 38); c.lineTo(x + 12, y - 14); c.fill(); c.fillStyle = '#e8c9a8'; c.beginPath(); c.arc(x, y - 8, 10, 0, 7); c.fill(); c.fillStyle = '#34465a'; c.fillRect(x - 9, y + 2, 18, 18); c.fillStyle = '#222'; c.fillRect(x - 5, y - 11, 3, 3); c.fillRect(x + 2, y - 11, 3, 3); };
   const reset = () => {
+    fx = { wide:0, boost:0, mirror:0, wind:0, wave:0 }; next = 40; lastEvent = ''; bonus = 0; ride = null; rescue = false;
     p = { x:180, y:470, vy:-11 }; plats = [{ x:140, y:510, w:80, vx:0 }]; foes = []; score = height = drunk = noteTime = 0;
     for (let y = 430; y > -20; y -= 75) addPlat(y);
   };
   function draw() {
+    c.save(); if (fx.mirror > 0) { c.translate(360, 0); c.scale(-1, 1); }
     c.fillStyle = '#ebe8e1'; c.fillRect(0, 0, 360, 560);
     for (const q of plats) {
+      if (q.kind === 'wagen') { c.font = '40px serif'; c.textAlign = 'center'; c.fillText('🛒', q.x + q.w / 2, q.y + 24); continue; }
+      if (q.kind === 'klopp') { c.fillStyle = '#a33'; c.fillRect(q.x - 4, q.y - 4, q.w + 8, 24); c.fillStyle = '#fff'; for (let i = 0; i < 10; i++) c.fillRect(q.x + i * 14 + 1, q.y, 12, 16); continue; }
       c.fillStyle = q.broken ? '#b9a58c' : q.vx ? '#34465a' : '#6f7f69'; c.fillRect(q.x, q.y, q.w, 10);
       if (q.broken) { c.fillStyle = '#ebe8e1'; c.fillRect(q.x + q.w / 2 - 2, q.y, 4, 10); }
       if (q.spring) { c.font = '18px serif'; c.textAlign = 'center'; c.fillText('🌭', q.x + q.w / 2, q.y - 2); }
     }
-    c.font = '30px serif'; c.textAlign = 'center'; foes.forEach(f => c.fillText(f.kind, f.x, f.y));
+    c.textAlign = 'center';
+    for (const f of foes) {
+      if (f.draw) f.draw(f); else { c.font = '30px serif'; c.fillStyle = '#222'; c.fillText(f.icon || f.kind, f.x, f.y); }
+      if (f.name) { c.font = '600 11px system-ui'; c.fillStyle = '#292927'; c.fillText(f.name, f.x, f.y + 20); }
+    }
+    if (fx.wave > 0) gnome(22, 300);
+    if (rescue) { c.fillStyle = '#c3141e'; c.fillRect(0, 552, 360, 8); }
     drawFigure(c, current, p.x, p.y - 18, 20);
     c.fillStyle = '#292927'; c.font = '600 20px system-ui'; c.textAlign = 'left'; c.fillText(score, 12, 28);
-    if (noteTime > 0) { c.textAlign = 'center'; c.fillText(note, 180, 70); }
+    if (noteTime > 0) { c.font = '600 18px system-ui'; c.textAlign = 'center'; c.fillText(note, 180, 70); }
+    c.restore();
   }
   function loop(now) {
     const dt = Math.min(2, (now - last) / 16.67); last = now;
@@ -145,28 +176,48 @@ export function mountSprintGame(box, { db, uid, userName, vehicles, activeVehicl
     if (drunk > 0) { drunk -= dt; move = -move; }
     p.x = (p.x + move * 7 * dt + 360) % 360;
     const before = p.y;
+    for (const k in fx) fx[k] -= dt;
+    if (fx.wind > 0) p.x = (p.x + 2.4 * dt) % 360;
     p.vy += .32 * dt; p.y += p.vy * dt; noteTime -= dt;
+    if (score >= next) {
+      const keys2 = Object.keys(EVENTS).filter(k => k !== lastEvent);
+      lastEvent = keys2[Math.floor(Math.random() * keys2.length)]; EVENTS[lastEvent]();
+      next = score + 60 + Math.random() * 60;
+    }
     for (const q of plats) {
       q.x += q.vx * dt; if (q.x < 0 || q.x > 360 - q.w) q.vx *= -1;
       if (p.vy > 0 && before <= q.y && p.y >= q.y && p.x > q.x - 12 && p.x < q.x + q.w + 12) {
         if (q.broken) { q.gone = true; say('Morsch!'); continue; }
-        p.y = q.y; p.vy = q.spring ? -18 : -11; if (q.spring) say('Fleischworscht-Turbo!');
+        p.y = q.y; p.vy = q.spring ? -18 : fx.boost > 0 ? -14 : -11; if (q.spring) say('Fleischworscht-Turbo!');
+        if (q.kind === 'klopp') { p.vy = -17; q.gone = true; say('Zahnpasta-Lächeln!'); }
+        if (q.kind === 'wagen') { ride = q; q.time = 90; }
       }
     }
+    if (ride) {
+      p.y = ride.y; p.vy = 0; p.x = (p.x + ride.vx * dt + 360) % 360;
+      if ((ride.time -= dt) <= 0) { p.vy = -13; ride.gone = true; ride = null; }
+    }
     for (const f of foes) {
-      f.x += f.vx * dt; if (f.x < 15 || f.x > 345) f.vx *= -1;
+      f.x += f.vx * dt;
+      if (f.vy) { f.y += f.vy * dt; if (f.g) f.vy += f.g * dt; }
+      if (f.hop !== undefined && (f.hop += dt) > 40) { f.hop = 0; f.x = (f.x + (Math.random() < .5 ? -80 : 80) + 360) % 360; f.y += 40; }
+      if (f.kind && (f.x < 15 || f.x > 345)) f.vx *= -1;
       if (f.gone || Math.hypot(f.x - p.x, f.y - p.y + 24) > 30) continue;
       f.gone = true;
-      if (f.kind === '🦅') { p.vy = 9; say('Habicht-Alarm!'); }
+      if (f.hit) f.hit();
+      else if (f.kind === '🦅') { p.vy = 9; say('Habicht-Alarm!'); }
       else if (f.kind === '🍷') { drunk = 240; say('Ein Schoppen zu viel!'); }
       else { p.vy = -16; say('Helau!'); }
     }
     if (p.y < 260) {
-      const up = 260 - p.y; p.y = 260; height += up; score = Math.floor(height / 5);
+      const up = 260 - p.y; p.y = 260; height += up;
       plats.forEach(q => q.y += up); foes.forEach(f => f.y += up);
     }
-    plats = plats.filter(q => q.y < 570 && !q.gone); foes = foes.filter(f => f.y < 590 && !f.gone);
-    let top = Math.min(...plats.filter(q => !q.broken).map(q => q.y), 560);
+    score = Math.floor(height / 5) + bonus;
+    plats = plats.filter(q => q.y < 570 && !q.gone); foes = foes.filter(f => f.y < 590 && f.x < 400 && !f.gone);
+    if (ride && !plats.includes(ride)) ride = null;
+    if (p.y > 555 && rescue) { p.y = 550; p.vy = -19; rescue = false; say('Gerettet!'); }
+    let top = Math.min(...plats.filter(q => !q.broken && !q.kind).map(q => q.y), 560);
     while (top > 0) { top -= Math.min(150, 70 + score / 25) * (.75 + Math.random() * .25); addPlat(top); }
     draw();
     if (p.y > 600) {
