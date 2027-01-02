@@ -240,6 +240,12 @@ dialog::backdrop { background:rgba(0,0,0,.6); }
   .race-garage { display:grid; grid-template-columns:repeat(auto-fill, minmax(112px, 1fr)); overflow-x:visible; }
   .garage-item { flex:initial; }
 }
+.jump-stage { position:relative; width:min(100%, 38dvh); margin:8px auto 14px; border:1px solid var(--line); overflow:hidden; }
+.jump-stage canvas { display:block; width:100%; height:auto; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.race-garage .garage-item canvas { flex-shrink:0; }
+.score-table { width:100%; border-collapse:collapse; font-size:13px; }
+.score-table th, .score-table td { padding:4px 6px; border-bottom:1px solid var(--line); text-align:left; }
+.score-table canvas { vertical-align:middle; }
 </style>
 </head>
 <body>
@@ -253,7 +259,7 @@ dialog::backdrop { background:rgba(0,0,0,.6); }
       </div>
       <span id="whoami"></span>
       <button type="button" id="notif-btn" class="quiet small" aria-expanded="false" aria-controls="notif-panel">🔔 <span id="notif-count">0</span></button>
-      <button type="button" id="sprint-btn" class="quiet small">🏁 Sprint</button>
+      <button type="button" id="sprint-btn" class="quiet small">🪶 Spechtsprung</button>
       <button type="button" id="info-btn" class="info-btn" aria-expanded="false" aria-controls="info-panel">Info</button>
       <a class="back" href="index.html">← Startseite</a>
     </div>
@@ -263,6 +269,12 @@ dialog::backdrop { background:rgba(0,0,0,.6); }
     </div>
     <div id="info-panel" class="info-panel" hidden>
       <p>Hier ist sie also, die nächste SocialMedia-Variante, nach der niemand gefragt hat. Vorteile sind: Hier bleibt alles im kleinen Raum – keine Werbung – keine Sicherheitslücken (hoffentlich).</p>
+      <h3 style="margin-top:14px">Spechtsprung</h3>
+      <p>Springe mit deinem Spechtkopf so hoch wie möglich. Gelenkt wird durch Neigen des Handys (am Computer mit den Pfeiltasten, notfalls durch Halten links oder rechts). Das Spiel endet erst beim Absturz und wird immer schwerer. Achte auf Habicht 🦅, Schoppen 🍷, Konfetti 🎉 und Fleischworscht 🌭.</p>
+      <h3 style="margin-top:14px">Figuren freischalten</h3>
+      <p>Pro Meilenstein gibt es eine zufällige Figur: Login-Serien (2, 3, 4, 5, 10 … Tage in Folge), Kommentare (1., 5., 10., 20. …), geteilte Bilder (5, 10, 25, 50 …) und einmalig das Speichern eines Markts. Zu holen sind 10 weitere Vogelköpfe, 5 Tiere, 10 Mainzer Dinge und 6 Schachfiguren. Sie sehen nur anders aus und bringen keinen Vorteil.</p>
+      <h3 style="margin-top:14px">Ewige Rangliste (Top 15)</h3>
+      <div id="info-board"></div>
     </div>
   </header>
 
@@ -336,9 +348,9 @@ dialog::backdrop { background:rgba(0,0,0,.6); }
   </div>
 </div>
 
-<dialog id="sprint-dialog" aria-label="Buntspecht-Sprint">
+<dialog id="sprint-dialog" aria-label="Spechtsprung">
   <div class="dialog-head">
-    <h2>Garage &amp; Rennspiel</h2>
+    <h2>Spechtsprung</h2>
     <form method="dialog"><button class="close-btn" aria-label="Schließen">×</button></form>
   </div>
   <div id="sprint-mount"></div>
@@ -352,7 +364,7 @@ import {
   collection, query, where, orderBy, getDocs, getCountFromServer,
   serverTimestamp, limit, startAfter, arrayUnion
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
-import { evaluateRewards, mountSprintGame } from "./rewards-game.js";
+import { evaluateRewards, mountSprintGame, renderBoard } from "./rewards-game.js?v=3";
 
 // --- Farbschema-Umschalter (Hell / Dunkel) ---
 const rawTheme = localStorage.getItem('buntspecht-theme');
@@ -532,17 +544,22 @@ $('info-btn').addEventListener('click', () => {
   const panel = $('info-panel');
   panel.hidden = !panel.hidden;
   $('info-btn').setAttribute('aria-expanded', String(!panel.hidden));
+  if (!panel.hidden && me) renderBoard(db, $('info-board'));
 });
 
+let newestNotif = 0;
 $('notif-btn').addEventListener('click', () => {
   const panel = $('notif-panel');
   const open = panel.hidden;
   panel.hidden = !open;
   $('notif-btn').setAttribute('aria-expanded', String(open));
-  if (open && me) {
-    localStorage.setItem(`buntspecht-notif-seen-${me.uid}`, String(Date.now()));
-    $('notif-count').textContent = '0';
-  }
+  if (!me) return;
+  if (!open) { $('notif-list').innerHTML = '<li>Keine neuen Benachrichtigungen.</li>'; return; }
+  // Einmal angesehen gilt als gelöscht, auf allen Geräten
+  const seen = Math.max(Date.now(), newestNotif);
+  localStorage.setItem(`buntspecht-notif-seen-${me.uid}`, String(seen));
+  setDoc(doc(db, 'users', me.uid), { notifSeen: seen }, { merge: true }).catch(() => {});
+  $('notif-count').textContent = '0';
 });
 
 $('sprint-btn').addEventListener('click', () => {
@@ -560,6 +577,7 @@ $('sprint-btn').addEventListener('click', () => {
     }
   });
   $('sprint-dialog').showModal();
+  $('sprint-dialog').addEventListener('close', () => { unmountSprint?.(); unmountSprint = null; }, { once: true });
 });
 
 window.addEventListener('storage', async e => {
@@ -606,7 +624,8 @@ async function refreshAll() {
 
 async function loadNotifications() {
   if (!me) return;
-  const seenMs = Number(localStorage.getItem(`buntspecht-notif-seen-${me.uid}`) || '0');
+  let seenMs = Number(localStorage.getItem(`buntspecht-notif-seen-${me.uid}`) || '0');
+  try { seenMs = Math.max(seenMs, (await getDoc(doc(db, 'users', me.uid))).data()?.notifSeen || 0); } catch {}
   const items = [];
 
   try {
@@ -619,6 +638,7 @@ async function loadNotifications() {
       ));
       for (const d of fSnap.docs) {
         const ms = d.data().createdAt?.toMillis?.() || 0;
+        newestNotif = Math.max(newestNotif, ms);
         if (ms > seenMs) items.push(`Neues Bild von ${d.data().authorName || 'Freund'}`);
       }
     }
@@ -630,12 +650,14 @@ async function loadNotifications() {
         getDocs(collection(db, 'posts', p.id, 'comments'))
       ]);
       for (const l of likesSnap.docs) {
+        newestNotif = Math.max(newestNotif, l.data().am?.toMillis?.() || 0);
         if (l.id !== me.uid && (l.data().am?.toMillis?.() || 0) > seenMs) {
           items.push('Jemand hat dein Bild geliked');
         }
       }
       for (const c of commentsSnap.docs) {
         const cd = c.data();
+        newestNotif = Math.max(newestNotif, cd.createdAt?.toMillis?.() || 0);
         if (cd.authorId !== me.uid && (cd.createdAt?.toMillis?.() || 0) > seenMs) {
           items.push(`${cd.authorName || 'Freund'} hat kommentiert: „${String(cd.text || '').slice(0, 40)}“`);
         }
@@ -864,7 +886,7 @@ $('post-form').addEventListener('submit', async e => {
     status.textContent = `Beitrag geteilt – Vogel: ${awardedBird}.`;
     if (rewardRes.newlyUnlocked.length) {
       const v = rewardRes.newlyUnlocked[0];
-      showBirdCelebration(v.vehicle.name, true, `${awardedBird} + Gefährt (${v.milestoneLabel})`);
+      showBirdCelebration(v.vehicle.name, true, `${awardedBird} + neue Figur (${v.milestoneLabel})`);
     } else {
       showBirdCelebration(awardedBird, isNewBird);
     }
